@@ -33,7 +33,7 @@
     "prepack": "pnpm run build",
     "release": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run prepack && release-it",
     "test": "pnpm run build && ajs module test . --timeout 30000",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p ./test/renewal-probe/tsconfig.json",
     "format:check": "oxfmt --check .",
     "knip": "knip",
     "prepare": "if [ -e .git ] && command -v git >/dev/null 2>&1 && command -v lefthook >/dev/null 2>&1 && GIT_DIR=.git GIT_WORK_TREE=. git rev-parse --git-dir >/dev/null 2>&1; then GIT_DIR=.git GIT_WORK_TREE=. lefthook install; fi",
@@ -49,12 +49,12 @@
     "@antelopejs/interface-payment": ">=0.2.1 <0.3.0"
   },
   "devDependencies": {
-    "@antelopejs/core": "~1.24.0",
+    "@antelopejs/core": "~1.25.0",
     "@antelopejs/interface-database": ">=0.4.5 <0.5.0",
     "@antelopejs/interface-subscriptions": ">=0.1.2 <0.2.0",
     "@antelopejs/mongodb": "~1.8.15",
     "@antelopejs/payment-subscriptions": ">=0.0.6 <0.1.0",
-    "@antelopejs/tooling-configs": "^0.10.15",
+    "@antelopejs/tooling-configs": "^0.10.18",
     "@types/mocha": "^10.0.10",
     "@types/node": "^22.20.7",
     "@types/semver": "^7.8.0",
