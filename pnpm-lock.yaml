@@ -29,7 +29,7 @@ importers:
         version: 1.8.15(socks@2.8.10)
       '@antelopejs/payment-subscriptions':
         specifier: ~0.0.6
-        version: 0.0.7
+        version: 0.0.8
       '@antelopejs/tooling-configs':
         specifier: ~0.10.18
         version: 0.10.19(eslint-plugin-perfectionist@5.12.1(eslint@10.11.0(jiti@2.7.0))(typescript@5.9.3))(knip@6.39.0)(oxfmt@0.80.0)(oxlint@1.95.0(oxlint-tsgolint@7.0.2003))
@@ -112,16 +112,16 @@ packages:
     peerDependencies:
       '@antelopejs/interface-core': '>=0.5.1 <0.6.0'
 
-  '@antelopejs/interface-redis-scheduler@0.0.13':
-    resolution: {integrity: sha512-hFUsEr/DxglxwUQPVfOpIKVx21uzlc3unYDTw8t3SJCy9O4m1NUEMN9L3Wd2PcCAINJlzAUlU/9wKsX648ziwQ==}
+  '@antelopejs/interface-redis-scheduler@0.0.14':
+    resolution: {integrity: sha512-Igle7FoYLe8Q4/vuJ3RS/BLz9UmUH/e0CgUZJGsBglB5dExHd8yKR1uwW2WOA5AGEguACx5Ft14jYzC3ahFu2A==}
     peerDependencies:
-      '@antelopejs/interface-core': '>=0.5.1 <0.6.0'
-      '@antelopejs/interface-redis': '>=0.0.10 <0.1.0'
+      '@antelopejs/interface-core': ~0.5.1
+      '@antelopejs/interface-redis': ~0.0.10
 
-  '@antelopejs/interface-redis@0.0.11':
-    resolution: {integrity: sha512-akKbIWtihN2dxgibvtt/0PXjIbFZw1SKni45sMJtqkOd+uHw7Q2sOnucdgMM7PZw3gIiZVeMswbR/IHKJ5VODg==}
+  '@antelopejs/interface-redis@0.0.12':
+    resolution: {integrity: sha512-Dw+BA7MPzK/jzQyh3OVzruARTkMs20/yaRjotaGnHpR/WfWWxuJb4+1EYuloeO5m/tFlF63t/jC4bZrkUzDfww==}
     peerDependencies:
-      '@antelopejs/interface-core': '>=0.5.1 <0.6.0'
+      '@antelopejs/interface-core': ~0.5.1
 
   '@antelopejs/interface-subscriptions@0.1.6':
     resolution: {integrity: sha512-XCyxMB8k9BTzostVGxnOKl1+XhgPKXISSCAoafydUYJ8aOlqJtxl7QiJqHNHhU+R2qGOsdE2k9xqd5ojMzfuIg==}
@@ -132,8 +132,8 @@ packages:
   '@antelopejs/mongodb@1.8.15':
     resolution: {integrity: sha512-0k9LiAmjz/hVMbtO3AyGNXmKKNB71nNr5lVjvgQA4637myyqR+FaQKDNWoIA0tLrM/ouWgk/a07fkI0a7D+UUg==}
 
-  '@antelopejs/payment-subscriptions@0.0.7':
-    resolution: {integrity: sha512-1pswobus7XphzEmNNJlZ+x2jrpROiLQLNgY6QT3iK3Z29bI3RumuRsQjHCgVoi7ZZ8UDO59Gd96wIrXbwez+Kw==}
+  '@antelopejs/payment-subscriptions@0.0.8':
+    resolution: {integrity: sha512-Vh09L++kqxT+4aV1waoO6+SnAtj5w6yTaXt8GXRmCQL4LqH/zFFiBSn+csfgz/e1fxmXcr3Sf7dIqXP5xm0BiQ==}
 
   '@antelopejs/tooling-configs@0.10.19':
     resolution: {integrity: sha512-ORneFLvOwds36MnYKq9A0e1YIEhnbF4ZxD1/6tYjRgJWutmZy4X88CJyutUT2HOWo1dT2Nyo6cJv6agoU3CA1w==}
@@ -2767,16 +2767,13 @@ snapshots:
     dependencies:
       '@antelopejs/interface-core': 0.5.4
 
-  '@antelopejs/interface-redis-scheduler@0.0.13(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-redis@0.0.11(@antelopejs/interface-core@0.5.4))':
+  '@antelopejs/interface-redis-scheduler@0.0.14(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-redis@0.0.12(@antelopejs/interface-core@0.5.4))':
     dependencies:
       '@antelopejs/interface-core': 0.5.4
-      '@antelopejs/interface-redis': 0.0.11(@antelopejs/interface-core@0.5.4)
-      ioredis: 5.11.1
-    transitivePeerDependencies:
-      - supports-color
+      '@antelopejs/interface-redis': 0.0.12(@antelopejs/interface-core@0.5.4)
     optional: true
 
-  '@antelopejs/interface-redis@0.0.11(@antelopejs/interface-core@0.5.4)':
+  '@antelopejs/interface-redis@0.0.12(@antelopejs/interface-core@0.5.4)':
     dependencies:
       '@antelopejs/interface-core': 0.5.4
       ioredis: 5.11.1
@@ -2811,15 +2808,15 @@ snapshots:
       - snappy
       - socks
 
-  '@antelopejs/payment-subscriptions@0.0.7':
+  '@antelopejs/payment-subscriptions@0.0.8':
     dependencies:
       '@antelopejs/interface-core': 0.5.4
       '@antelopejs/interface-database': 0.4.5(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-payment': 0.2.4(@antelopejs/interface-core@0.5.4)
       '@antelopejs/interface-subscriptions': 0.1.6(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-payment@0.2.4(@antelopejs/interface-core@0.5.4))
     optionalDependencies:
-      '@antelopejs/interface-redis': 0.0.11(@antelopejs/interface-core@0.5.4)
-      '@antelopejs/interface-redis-scheduler': 0.0.13(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-redis@0.0.11(@antelopejs/interface-core@0.5.4))
+      '@antelopejs/interface-redis': 0.0.12(@antelopejs/interface-core@0.5.4)
+      '@antelopejs/interface-redis-scheduler': 0.0.14(@antelopejs/interface-core@0.5.4)(@antelopejs/interface-redis@0.0.12(@antelopejs/interface-core@0.5.4))
     transitivePeerDependencies:
       - supports-color
 
