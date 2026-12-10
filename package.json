@@ -54,7 +54,7 @@
     "@antelopejs/interface-subscriptions": "~0.1.2",
     "@antelopejs/mongodb": "~1.9.0",
     "@antelopejs/payment-subscriptions": "~0.0.6",
-    "@antelopejs/tooling-configs": "~0.10.18",
+    "@antelopejs/tooling-configs": "~0.11.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^22.20.7",
     "@types/semver": "^7.8.0",
