@@ -14,10 +14,10 @@ The check runs the module's real `CreateCustomer`, `CreatePayment`, `GetPayment`
 From the repository root, with Node 24 and `pnpm install` done:
 
 ```sh
-node .agents/skills/formal-saved-method-chain/check.mts
+node .agents/skills/formal-saved-method-chain/check.mjs
 ```
 
-No build is needed. `check.mts` registers a module hook that transpiles each file under `src/` with the repository's `tsconfig.json` as it is imported. The verify tool runs the check in a base worktree that has no `dist/`, and the check still tests that worktree's own code. A run takes about 4 seconds.
+No build is needed. `run.mts` registers a module hook that transpiles each file under `src/` with the repository's `tsconfig.json` as it is imported. The verify tool runs the check in a base worktree that has no `dist/`, and the check still tests that worktree's own code. A run takes about 4 seconds.
 
 The check uses fast-check 4.10.2 from the exact devDependency. Seed `20261110`, 1000 runs per rule and semantics. The seed, the run count, the generators and the fast-check version fix every counterexample, so keep all four unchanged when you compare a result with this record.
 
@@ -31,7 +31,7 @@ It prints, in order:
 
 - A `coverage merge:` line, then one `under merge, <Rule> holds` or `under merge, <Rule> breaks (<N> states)` line per rule, which neither the exit code nor the verify gate reads.
 
-Exit 0 means the replace result matches the record in `check.mts`. Exit 1 means a replace rule changed. Exit 2 means the check could not run. That covers a wrong argument, a source that fails to load, and a request or body the model does not answer, which is reported as `ModelGap`. A gated rule name carries its semantics, as in `NoRecordOutlivesInstrument_replace`.
+Exit 0 means the replace result matches the record in `run.mts`. Exit 1 means a replace rule changed. Exit 2 means the check could not run. That covers a wrong argument, a source that fails to load, and a request or body the model does not answer, which is reported as `ModelGap`. A gated rule name carries its semantics, as in `NoRecordOutlivesInstrument_replace`.
 
 `N states` counts as TLC counts a trace: the initial state, then one state per request the model answered or 3DS step the payer took, up to the step that breaks the rule. A rule checked at quiescence counts every step of the run.
 
@@ -79,7 +79,7 @@ The `merge` semantics is not observed. It models a provider that merges a PATCH 
 1. Read the trace. Each numbered line is one step. It shows the operation, the request, the answer, and the customer's pair count, records and cards after the step. A line with `·` is an operation start or what the module wrote to stderr. A line with `!` is a rule breaking.
 2. A `ModelGap` (exit 2) means the module sent a request the model does not answer. Extend the model from a sandbox observation before you trust any result.
 3. A `BROKEN` rule is a product failure until the trace shows the model at fault. Report the counterexample before you propose a fix, exclude inputs, or move the record.
-4. When a fix lands, its PR moves the finding out of `FINDINGS` in `check.mts` and this file, so the rule prints in the `holds` line.
+4. When a fix lands, its PR moves the finding out of `FINDINGS` in `run.mts` and this file, so the rule prints in the `holds` line.
 
 ## Bounds and exclusions
 
@@ -117,7 +117,7 @@ The 715 cards still in 3DS are saves with no `return` for that card. The 187 aut
 
 ## Findings
 
-`FINDINGS` in `check.mts` is empty: every rule holds under replace, the semantics the sandbox showed, at seed `20261110`.
+`FINDINGS` in `run.mts` is empty: every rule holds under replace, the semantics the sandbox showed, at seed `20261110`.
 
 ### Fixed: ListsOnlyAuthenticated and ChargesOnlyAuthenticated, under replace
 

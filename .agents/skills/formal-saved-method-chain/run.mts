@@ -256,7 +256,7 @@ function report(results: Result[]): number {
  */
 async function main(): Promise<number> {
   if (process.argv.length > 2) {
-    console.error("usage: node check.mts");
+    console.error("usage: node check.mjs");
     return EXIT.tool;
   }
   const chain = await loadChain();

@@ -16,8 +16,8 @@ The check compares the real `AssertGenuine` with an oracle that reads the contra
 From the repository root, with Node 24 and `pnpm install` done:
 
 ```sh
-node .agents/skills/formal-webhook-acceptance/check.ts            # the check
-node .agents/skills/formal-webhook-acceptance/check.ts --report   # also the coverage and the observations
+node .agents/skills/formal-webhook-acceptance/check.mjs            # the check
+node .agents/skills/formal-webhook-acceptance/check.mjs --report   # also the coverage and the observations
 node .agents/skills/formal-webhook-acceptance/mutations.ts --table
 ```
 

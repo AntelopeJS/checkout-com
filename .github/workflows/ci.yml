@@ -30,6 +30,11 @@ jobs:
       renovate-sync: false
       test-job: true
       affected-tests: true
+      formal-checks: |
+        [
+          {"skill": "formal-saved-method-chain", "paths": ["src/implementations/payment/customers.ts", "src/implementations/payment/follow.ts", "src/implementations/payment/payments.ts", "src/implementations/payment/saved-methods.ts"]},
+          {"skill": "formal-webhook-acceptance"}
+        ]
       nightly: ${{ inputs.nightly == true }}
   renovate-sync:
     if: >-

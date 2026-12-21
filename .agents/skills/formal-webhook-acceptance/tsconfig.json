@@ -9,9 +9,11 @@
     "moduleResolution": "nodenext",
     "allowImportingTsExtensions": true,
     "composite": false,
+    "allowJs": true,
     "noEmit": true
   },
   "include": [
-    "**/*.ts"
+    "**/*.ts",
+    "*.mjs"
   ]
 }
