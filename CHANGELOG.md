@@ -1,5 +1,59 @@
 # Changelog
 
+## v0.1.2
+
+[compare changes](https://github.com/AntelopeJS/checkout-com/compare/v0.1.1...v0.1.2)
+
+### 📖 Documentation
+
+- Place formal skill TSDoc directly on its declaration ([#70](https://github.com/AntelopeJS/checkout-com/pull/70))
+- Describe RULES and name FINDINGS in the moved TSDoc ([#71](https://github.com/AntelopeJS/checkout-com/pull/71))
+- Align main TSDoc with SKILL.md output and drop a stale main ([#72](https://github.com/AntelopeJS/checkout-com/pull/72))
+
+### 📦 Build
+
+- Roll out the trunk CI with tooling-configs 0.8.9 ([#65](https://github.com/AntelopeJS/checkout-com/pull/65))
+- Adopt tooling-configs 0.10 and its comment rule ([#69](https://github.com/AntelopeJS/checkout-com/pull/69))
+- Adopt tooling-configs 0.10.7 and pnpm 10.34.9 with a 24 hour release age ([#73](https://github.com/AntelopeJS/checkout-com/pull/73))
+- **ci:** Sync tooling-configs 0.10.12 ([#79](https://github.com/AntelopeJS/checkout-com/pull/79))
+- **deps:** Move tooling-configs to 0.10.14 ([#82](https://github.com/AntelopeJS/checkout-com/pull/82))
+- **deps:** Move tooling-configs to 0.10.15 ([#83](https://github.com/AntelopeJS/checkout-com/pull/83))
+- **deps:** Move core to 1.25 and tooling-configs to 0.10.18 ([#88](https://github.com/AntelopeJS/checkout-com/pull/88))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/core to v1.24.8 ([#74](https://github.com/AntelopeJS/checkout-com/pull/74))
+- **deps:** Bump mongodb to 1.8.15 with interface-database 0.4.5 ([#78](https://github.com/AntelopeJS/checkout-com/pull/78))
+- **deps:** Update dependency @antelopejs/core to v1.24.9 ([#81](https://github.com/AntelopeJS/checkout-com/pull/81))
+- **deps:** Update antelopejs tooling configs ([#80](https://github.com/AntelopeJS/checkout-com/pull/80))
+- **deps:** Update dependency @antelopejs/core to v1.24.12 ([#84](https://github.com/AntelopeJS/checkout-com/pull/84))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.16 ([#85](https://github.com/AntelopeJS/checkout-com/pull/85))
+- **deps:** Update dependency @types/node to ^22.20.7 ([#87](https://github.com/AntelopeJS/checkout-com/pull/87))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.19 ([#86](https://github.com/AntelopeJS/checkout-com/pull/86))
+- **deps:** Update antelopejs packages ([#89](https://github.com/AntelopeJS/checkout-com/pull/89))
+- **deps:** Update antelopejs packages ([#90](https://github.com/AntelopeJS/checkout-com/pull/90))
+- **deps:** Update dependency @antelopejs/payment-subscriptions to v0.0.8 ([#92](https://github.com/AntelopeJS/checkout-com/pull/92))
+- **deps:** Update antelopejs tooling configs ([#91](https://github.com/AntelopeJS/checkout-com/pull/91))
+- **deps:** Update antelopejs packages ([#93](https://github.com/AntelopeJS/checkout-com/pull/93))
+- **deps:** Update dependency @antelopejs/core to v1.25.5 ([#95](https://github.com/AntelopeJS/checkout-com/pull/95))
+- **deps:** Update dependency @antelopejs/tooling-configs to ~0.11.0 ([#94](https://github.com/AntelopeJS/checkout-com/pull/94))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.8 ([#96](https://github.com/AntelopeJS/checkout-com/pull/96))
+- **deps:** Update antelopejs packages ([#97](https://github.com/AntelopeJS/checkout-com/pull/97))
+- **deps:** Update antelopejs packages ([#98](https://github.com/AntelopeJS/checkout-com/pull/98))
+- **deps:** Update dependency @types/node to ^22.20.8 ([#99](https://github.com/AntelopeJS/checkout-com/pull/99))
+- **deps:** Update pnpm to v10.34.10 ([#100](https://github.com/AntelopeJS/checkout-com/pull/100))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.12 ([#102](https://github.com/AntelopeJS/checkout-com/pull/102))
+
+### 🤖 CI
+
+- Re-sync the AntelopeJS pack for the release app ([#67](https://github.com/AntelopeJS/checkout-com/pull/67))
+- Stop forwarding the retired RELEASE_GITHUB_TOKEN ([#68](https://github.com/AntelopeJS/checkout-com/pull/68))
+- Run the two formal checks through check.mjs ([#101](https://github.com/AntelopeJS/checkout-com/pull/101))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.1.1
 
 [compare changes](https://github.com/AntelopeJS/checkout-com/compare/v0.1.0...v0.1.1)
