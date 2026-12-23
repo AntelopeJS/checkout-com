@@ -134,3 +134,10 @@ This package belongs to [AntelopeJS](https://github.com/AntelopeJS/antelopejs), 
 
 This project uses the Apache License 2.0. The [LICENSE](LICENSE) file has the
 full text.
+
+## Requirements
+
+<!-- antelopejs-docs-node:start -->
+
+This package requires Node.js `>=24`.
+<!-- antelopejs-docs-node:end -->
