@@ -1,8 +1,8 @@
 import { IsCkoCustomer, IsCkoInstrument } from "./resources";
-import type { Payment } from "@antelopejs/interface-payment";
 
 import type { CkoClient } from "./http";
-import type { CkoCustomer, CkoMetadata } from "./cko-types";
+import { IsAuthorized } from "./mapping";
+import type { CkoCustomer, CkoMetadata, CkoPayment } from "./cko-types";
 
 /**
  * Checkout.com stores an instrument with no creation time and no link to the
@@ -62,13 +62,47 @@ function prunedMetadata(customer: CkoCustomer): CkoMetadata {
   return Object.fromEntries(kept);
 }
 
+async function readCustomer(
+  client: CkoClient,
+  id: string,
+): Promise<CkoCustomer> {
+  const { body } = await client.send(
+    { method: "GET", path: `/customers/${id}` },
+    IsCkoCustomer,
+  );
+  return body;
+}
+
+/** The customer an instrument is linked to, when it is linked to one. */
+async function ownerOf(
+  client: CkoClient,
+  instrument: string,
+): Promise<string | undefined> {
+  const { body } = await client.send(
+    { method: "GET", path: `/instruments/${instrument}` },
+    IsCkoInstrument,
+  );
+  return body.customer?.id;
+}
+
+/** Whether an instrument is linked to a customer other than `customer`. */
+async function hasOtherOwner(
+  client: CkoClient,
+  instrument: string,
+  customer: string,
+): Promise<boolean> {
+  const owner = await ownerOf(client, instrument);
+  return Boolean(owner) && owner !== customer;
+}
+
 /**
  * Records the payment that stored an instrument, the first time it is seen,
- * and links the instrument to the customer when the customer does not list it
- * yet, as for an instrument saved from an earlier payment. Returns whether the
- * record is in place afterwards: Checkout.com allows 20 metadata entries per
- * customer, and a customer already at the limit gets no record, which leaves
- * later charges to Checkout.com's own lookup of the initial payment.
+ * and links the instrument to the customer when nobody has it yet, as for an
+ * instrument saved from an earlier payment. It rejects for an instrument that
+ * another customer has. Returns whether the record is in place afterwards:
+ * Checkout.com allows 20 metadata entries per customer, and a customer already
+ * at the limit gets no record, which leaves later charges to Checkout.com's own
+ * lookup of the initial payment.
  */
 async function RecordSavedMethod(
   client: CkoClient,
@@ -76,15 +110,12 @@ async function RecordSavedMethod(
   instrument: string,
   initialPayment: string,
 ): Promise<boolean> {
-  const { body: customer } = await client.send(
-    {
-      method: "GET",
-      path: `/customers/${customerId}`,
-    },
-    IsCkoCustomer,
-  );
+  const customer = await readCustomer(client, customerId);
   if (ReadSavedMethod(customer.metadata, instrument)) return true;
   if (!(customer.instruments ?? []).some(({ id }) => id === instrument)) {
+    if (await hasOtherOwner(client, instrument, customerId)) {
+      throw new Error("the card belongs to another customer");
+    }
     await client.execute({
       method: "PATCH",
       path: `/instruments/${instrument}`,
@@ -111,13 +142,7 @@ export async function FindSavedMethod(
   customerId: string,
   instrument: string,
 ): Promise<{ isListed: boolean; saved: SavedMethod | undefined }> {
-  const { body: customer } = await client.send(
-    {
-      method: "GET",
-      path: `/customers/${customerId}`,
-    },
-    IsCkoCustomer,
-  );
+  const customer = await readCustomer(client, customerId);
   return {
     isListed: (customer.instruments ?? []).some(({ id }) => id === instrument),
     saved: ReadSavedMethod(customer.metadata, instrument),
@@ -153,36 +178,32 @@ function oneAtATime<T>(customer: string, write: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Records the card a payment saved for `customer` once the payment carries
- * it: on the answer to `CreatePayment`, or, for a payment that sent the payer
- * through 3DS or a hosted page first, on the first read or webhook that sees
- * it authorized. The payment has already happened, so a failure is reported
- * rather than thrown, and the next read or delivery tries again.
+ * Records the card a payment saved for `customer` once the payment is
+ * authorized: on the answer to `CreatePayment`, or, for a payment that sent the
+ * payer through 3DS or a hosted page first, on the first read or webhook that
+ * sees it authorized. The payment has already happened, so a failure is
+ * reported rather than thrown, and the next read or delivery tries again.
  */
 export async function RememberSave(
   client: CkoClient,
   customer: MetadataValue,
-  payment: Payment,
+  payment: CkoPayment,
 ): Promise<void> {
-  if (!isString(customer) || !payment.paymentMethod) return;
-  if (payment.status === "failed" || payment.status === "canceled") return;
-  const instrument = payment.paymentMethod;
+  const instrument = payment.source?.id;
+  if (!isString(customer) || !instrument || !IsAuthorized(payment)) return;
   await oneAtATime(instrument, () =>
     oneAtATime(customer, () =>
       RecordSavedMethod(client, customer, instrument, payment.id),
     ),
   ).catch((cause: unknown) => {
     process.stderr.write(
-      `Checkout.com: payment ${payment.id} saved ${payment.paymentMethod} but recording it against ${customer} failed (${cause instanceof Error ? cause.message : String(cause)}); the next read of the payment retries\n`,
+      `Checkout.com: payment ${payment.id} saved ${instrument} but recording it against ${customer} failed (${cause instanceof Error ? cause.message : String(cause)}); the next read of the payment retries\n`,
     );
   });
 }
 
 async function pruneRecords(client: CkoClient, customerId: string) {
-  const { body: customer } = await client.send(
-    { method: "GET", path: `/customers/${customerId}` },
-    IsCkoCustomer,
-  );
+  const customer = await readCustomer(client, customerId);
   const kept = prunedMetadata(customer);
   const held = Object.keys(customer.metadata ?? {}).length;
   if (Object.keys(kept).length === held) return;
@@ -197,13 +218,9 @@ async function deleteAndPrune(
   client: CkoClient,
   instrument: string,
 ): Promise<void> {
-  const { body } = await client.send(
-    { method: "GET", path: `/instruments/${instrument}` },
-    IsCkoInstrument,
-  );
+  const customer = await ownerOf(client, instrument);
   const remove = () =>
     client.execute({ method: "DELETE", path: `/instruments/${instrument}` });
-  const customer = body.customer?.id;
   if (!customer) {
     await remove();
     return;

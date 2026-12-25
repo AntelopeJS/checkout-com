@@ -7,11 +7,14 @@ import {
   ListPaymentMethods,
 } from "@antelopejs/interface-payment";
 
+import { isObject } from "./raw";
 import { MintInstrument } from "./mint";
 import { CurrentStandIn } from "./standin";
 import { TEST_CARDS } from "./constants";
 import {
   CardToken,
+  PassAuthentication,
+  RequireStandIn,
   SUITE_TIMEOUT,
   SuiteTarget,
   email,
@@ -159,6 +162,102 @@ describe("[checkout-com] the customer of a saving payment", function () {
         CustomerNotFoundError,
         disguised,
       );
+    }
+  });
+});
+
+async function newCustomer(): Promise<string> {
+  return (await CreateCustomer({ email: email() }, key())).id;
+}
+
+function mint(context: Mocha.Context, customer?: string): Promise<string> {
+  const target = SuiteTarget();
+  if (!target.publicKey) context.skip();
+  return MintInstrument(target, TEST_CARDS.approved, customer);
+}
+
+function saving(paymentMethod: string, customer: string) {
+  return {
+    amount: CHARGE,
+    reference: reference(),
+    paymentMethod,
+    customer,
+    savePaymentMethod: true,
+    returnUrl: RETURN_URL,
+  };
+}
+
+async function cardsOf(customer: string): Promise<string[]> {
+  return (await ListPaymentMethods(customer)).map(({ id }) => id);
+}
+
+describe("[checkout-com] saving a stored card", function () {
+  this.timeout(SUITE_TIMEOUT);
+
+  it("saves a card nobody has for the customer, and again once it is theirs", async function () {
+    const paymentMethod = await mint(this);
+    const customer = await newCustomer();
+    for (const attempt of ["first", "second"]) {
+      const payment = await CreatePayment(
+        saving(paymentMethod, customer),
+        key(),
+      );
+      await PassAuthentication(this, payment);
+      assert.deepEqual(await cardsOf(customer), [paymentMethod], attempt);
+    }
+  });
+
+  it("leaves a card with the first of two customers saving it", async function () {
+    const standIn = RequireStandIn(this);
+    const paymentMethod = await mint(this);
+    const [first, second] = [await newCustomer(), await newCustomer()];
+    const payments = [
+      await CreatePayment(saving(paymentMethod, first), key()),
+      await CreatePayment(saving(paymentMethod, second), key()),
+    ];
+    for (const payment of payments) await PassAuthentication(this, payment);
+    assert.deepEqual(await cardsOf(first), [paymentMethod]);
+    assert.deepEqual(await cardsOf(second), []);
+    const links = standIn.calls.filter(
+      ({ method, path }) =>
+        method === "PATCH" && path === `/instruments/${paymentMethod}`,
+    );
+    assert.deepEqual(
+      links.map(({ body }) => body.customer),
+      [{ id: first }],
+      "the second save asked for no link",
+    );
+  });
+
+  it("saves no card while its payment waits for the payer, even when the payment names it", async function () {
+    RequireStandIn(this);
+    const paymentMethod = await mint(this);
+    const customer = await newCustomer();
+    const { fetch: realFetch } = globalThis;
+    globalThis.fetch = async (input, init) => {
+      const answer = await realFetch(input, init);
+      const url = input instanceof Request ? input.url : input.toString();
+      if (!url.includes("/payments")) return answer;
+      const body: unknown = await answer.json();
+      const named =
+        isObject(body) && "status" in body && body.status === "Pending"
+          ? { ...body, source: { type: "card", id: paymentMethod } }
+          : body;
+      return Response.json(named, { status: answer.status });
+    };
+    try {
+      const payment = await CreatePayment(
+        saving(paymentMethod, customer),
+        key(),
+      );
+      const read = await GetPayment(payment.id);
+      assert.equal(read.status, "requires_action");
+      assert.equal(read.paymentMethod, paymentMethod);
+      assert.deepEqual(await cardsOf(customer), []);
+      await PassAuthentication(this, payment);
+      assert.deepEqual(await cardsOf(customer), [paymentMethod]);
+    } finally {
+      globalThis.fetch = realFetch;
     }
   });
 });

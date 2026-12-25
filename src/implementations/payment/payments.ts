@@ -203,7 +203,7 @@ export async function CreatePayment(
       { ...body, metadata: body.metadata ?? sent.metadata },
       { requested: request.amount },
     );
-    await RememberSave(account.client, sent.metadata?.[SAVE_FOR_KEY], payment);
+    await RememberSave(account.client, sent.metadata?.[SAVE_FOR_KEY], body);
     return payment;
   } catch (error) {
     throw TranslateError(

@@ -177,6 +177,16 @@ export function ToPaymentStatus(payment: CkoPayment): PaymentStatus {
   return status;
 }
 
+/**
+ * Whether the payment was authorized and still stands, captured or not. The
+ * contract's status cannot say it: an authorization that Checkout.com
+ * captures by itself reads `pending`.
+ */
+export function IsAuthorized(payment: CkoPayment): boolean {
+  const status = LookUp(STATUS_BY_CKO, payment.status);
+  return status === "authorized" || status === "succeeded";
+}
+
 export function ToFailure(
   responseCode: string | number | undefined,
   summary: string | undefined,
