@@ -294,13 +294,16 @@ describe("[checkout-com] metadata the module owns", function () {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
+    let isDetachReading = false;
     globalThis.fetch = async (input, init) => {
       const answer = await realFetch(input, init);
       const url = input instanceof Request ? input.url : input.toString();
       const isDetachRead =
+        !isDetachReading &&
         (init?.method ?? "GET") === "GET" &&
         url.endsWith(`/instruments/${instrument}`);
       if (isDetachRead) {
+        isDetachReading = true;
         sawDetachRead();
         await held;
       }

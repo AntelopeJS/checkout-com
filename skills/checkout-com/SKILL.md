@@ -38,6 +38,9 @@ Checkout.com has no subscription resource.
 
 - `paymentMethod` is a Frames/Flow token (`tok_…`) or a saved instrument
   (`src_…`). `CreatePayment` without one is refused.
+- With a `customer`, a `src_…` must be a card that customer has; a payment with
+  `savePaymentMethod` also takes one no customer has yet. Without a `customer`,
+  the owner is not checked, so pass the customer whenever you know it.
 - `CreateCustomer` needs an `email`; emails are unique per account.
 - `CreateCheckoutSession` replays are recognised in-process only.
 - A payment captured automatically reads `pending` until Checkout.com has
@@ -74,8 +77,9 @@ Checkout.com retries. No timestamp is signed: de-duplicate on `event.id`.
 ## Debugging
 
 - 403 `base_url_invalid`: set `baseUrl` to the merchant-specific URL.
-- A charge refused as an unknown payment method: the id is not `tok_`/`src_`, or
-  the instrument was deleted (`DetachPaymentMethod`, `DeleteCustomer`).
+- A charge refused as an unknown payment method: the id is not `tok_`/`src_`,
+  the request's `customer` does not have the card, or the instrument was deleted
+  (`DetachPaymentMethod`, `DeleteCustomer`).
 - `failure.providerCode` is Checkout.com's response code (20051 insufficient
   funds, 20154 3DS required, …).
 - A saved card with `createdAt` 0 was not saved through this module (or the

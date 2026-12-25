@@ -62,7 +62,7 @@ function prunedMetadata(customer: CkoCustomer): CkoMetadata {
   return Object.fromEntries(kept);
 }
 
-async function readCustomer(
+export async function ReadCustomer(
   client: CkoClient,
   id: string,
 ): Promise<CkoCustomer> {
@@ -86,7 +86,7 @@ async function ownerOf(
 }
 
 /** Whether an instrument is linked to a customer other than `customer`. */
-async function hasOtherOwner(
+export async function HasOtherOwner(
   client: CkoClient,
   instrument: string,
   customer: string,
@@ -110,10 +110,10 @@ async function RecordSavedMethod(
   instrument: string,
   initialPayment: string,
 ): Promise<boolean> {
-  const customer = await readCustomer(client, customerId);
+  const customer = await ReadCustomer(client, customerId);
   if (ReadSavedMethod(customer.metadata, instrument)) return true;
   if (!(customer.instruments ?? []).some(({ id }) => id === instrument)) {
-    if (await hasOtherOwner(client, instrument, customerId)) {
+    if (await HasOtherOwner(client, instrument, customerId)) {
       throw new Error("the card belongs to another customer");
     }
     await client.execute({
@@ -142,7 +142,7 @@ export async function FindSavedMethod(
   customerId: string,
   instrument: string,
 ): Promise<{ isListed: boolean; saved: SavedMethod | undefined }> {
-  const customer = await readCustomer(client, customerId);
+  const customer = await ReadCustomer(client, customerId);
   return {
     isListed: (customer.instruments ?? []).some(({ id }) => id === instrument),
     saved: ReadSavedMethod(customer.metadata, instrument),
@@ -203,7 +203,7 @@ export async function RememberSave(
 }
 
 async function pruneRecords(client: CkoClient, customerId: string) {
-  const customer = await readCustomer(client, customerId);
+  const customer = await ReadCustomer(client, customerId);
   const kept = prunedMetadata(customer);
   const held = Object.keys(customer.metadata ?? {}).length;
   if (Object.keys(kept).length === held) return;
