@@ -1,4 +1,4 @@
-import { IsCkoActionAccepted, IsCkoCustomer, IsCkoPayment } from "./resources";
+import { IsCkoActionAccepted, IsCkoPayment } from "./resources";
 import type {
   Amount,
   Payment,
@@ -10,12 +10,18 @@ import {
   PaymentError,
 } from "@antelopejs/interface-payment";
 
-import { AssertCustomerId, AssertPaymentId } from "./ids";
+import { AssertCustomerId, AssertInstrumentId, AssertPaymentId } from "./ids";
 import type { CkoClient, CkoResponse } from "./http";
 import { type Account, GetAccount } from "./accounts";
 import { TranslateError, Translating } from "./errors";
 import { FollowPayment, LoadPayment, ReadPayment } from "./follow";
-import { FindSavedMethod, RememberSave } from "./saved-methods";
+import {
+  FindSavedMethod,
+  HasOtherOwner,
+  ReadCustomer,
+  RememberSave,
+  type SavedMethod,
+} from "./saved-methods";
 import { LookUp } from "./lookup";
 import type {
   CkoActionAccepted,
@@ -35,6 +41,7 @@ import {
 } from "./mapping";
 
 const PAYMENT_ENTITY = { entity: "payment" as const };
+const METHOD_ENTITY = { entity: "payment method" as const };
 const ACTION_ENTITY = { entity: "payment" as const, forbiddenIsState: true };
 const ALREADY_DONE = 200;
 const MANDATE_CHALLENGE = "challenge_requested_mandate";
@@ -85,25 +92,40 @@ function assertConsistent(request: PaymentRequest): void {
 }
 
 /**
- * The payment that saved the card, for the chain. A customer's off-session
- * charge must use a card that customer has: a card its payer never
- * authenticated is linked to no customer, so it is refused here rather than
- * charged as though the payer had agreed to it.
+ * The record of the stored card a request charges for its customer. The card
+ * must be one the customer has, or, for a payment that saves it, one nobody
+ * has yet. A saving payment is sent without its customer, so the customer is
+ * read here even for a token: the payer is never charged for a save that
+ * cannot be recorded. A request that names no customer is not checked, since
+ * the contract lets it charge a stored card.
  */
-async function initialPaymentOf(
-  account: Account,
+async function savedMethodOf(
+  { client }: Account,
   request: PaymentRequest,
-): Promise<string | undefined> {
-  if (!request.customer || !request.paymentMethod) return undefined;
-  const found = await FindSavedMethod(
-    account.client,
-    request.customer,
-    request.paymentMethod,
-  );
-  if (!found.isListed) {
-    throw new CustomerNotFoundError(request.paymentMethod, "payment method");
+  source: CkoPaymentSource,
+): Promise<SavedMethod | undefined> {
+  const { customer, savePaymentMethod } = request;
+  const isStored = source.type === "id";
+  if (!customer || !(isStored || savePaymentMethod)) return undefined;
+  AssertCustomerId(customer);
+  if (!isStored) {
+    await ReadCustomer(client, customer);
+    return undefined;
   }
-  return found.saved?.initialPayment;
+  AssertInstrumentId(source.id);
+  const { isListed, saved } = await FindSavedMethod(
+    client,
+    customer,
+    source.id,
+  );
+  if (isListed) return saved;
+  const isRefused =
+    !savePaymentMethod ||
+    (await Translating(source.id, METHOD_ENTITY, () =>
+      HasOtherOwner(client, source.id, customer),
+    ));
+  if (isRefused) throw new CustomerNotFoundError(source.id, "payment method");
+  return undefined;
 }
 
 /**
@@ -112,18 +134,18 @@ async function initialPaymentOf(
  * stored the card; a payment that stores the card is the customer-initiated
  * start of that series, authenticated with 3DS asking for the mandate.
  */
-async function initiation(
+function initiation(
   account: Account,
   request: PaymentRequest,
-): Promise<CkoInitiation> {
+  saved: SavedMethod | undefined,
+): CkoInitiation {
   if (request.offSession) {
-    const previous = await initialPaymentOf(account, request);
     const initiation: CkoInitiation = {
       merchant_initiated: true,
       payment_type: account.merchantInitiatedType,
     };
-    if (previous) {
-      initiation.previous_payment_id = previous;
+    if (saved) {
+      initiation.previous_payment_id = saved.initialPayment;
     }
     return initiation;
   }
@@ -137,29 +159,14 @@ async function initiation(
   return {};
 }
 
-/**
- * A saving payment is sent without its customer, so Checkout.com no longer
- * refuses an unknown one; the customer is read first so the payer is never
- * charged for a save that cannot be recorded.
- */
-async function assertSavingCustomer(
-  account: Account,
-  request: PaymentRequest,
-): Promise<void> {
-  if (!request.savePaymentMethod || !request.customer) return;
-  AssertCustomerId(request.customer);
-  await account.client.send(
-    { method: "GET", path: `/customers/${request.customer}` },
-    IsCkoCustomer,
-  );
-}
-
 async function buildRequest(
   account: Account,
   request: PaymentRequest,
 ): Promise<CkoPaymentRequest> {
+  const source = sourceOf(request);
+  const saved = await savedMethodOf(account, request, source);
   const sent: CkoPaymentRequest = {
-    source: sourceOf(request),
+    source,
     amount: request.amount.value,
     currency: request.amount.currency.toUpperCase(),
     reference: request.reference,
@@ -177,7 +184,7 @@ async function buildRequest(
     sent.success_url = request.returnUrl;
     sent.failure_url = request.returnUrl;
   }
-  return { ...sent, ...(await initiation(account, request)) };
+  return { ...sent, ...initiation(account, request, saved) };
 }
 
 export async function CreatePayment(
@@ -188,7 +195,6 @@ export async function CreatePayment(
   assertConsistent(request);
   const account = GetAccount(provider);
   try {
-    await assertSavingCustomer(account, request);
     const sent = await buildRequest(account, request);
     const { body } = await account.client.send(
       {
@@ -203,7 +209,7 @@ export async function CreatePayment(
       { ...body, metadata: body.metadata ?? sent.metadata },
       { requested: request.amount },
     );
-    await RememberSave(account.client, sent.metadata?.[SAVE_FOR_KEY], payment);
+    await RememberSave(account.client, sent.metadata?.[SAVE_FOR_KEY], body);
     return payment;
   } catch (error) {
     throw TranslateError(

@@ -69,7 +69,7 @@ export async function LoadPayment(
 ): Promise<Payment> {
   const raw = await ReadPayment(client, id);
   const payment = ToPayment(raw, await declineContext(client, raw));
-  await RememberSave(client, raw.metadata?.[SAVE_FOR_KEY] ?? saveFor, payment);
+  await RememberSave(client, raw.metadata?.[SAVE_FOR_KEY] ?? saveFor, raw);
   return payment;
 }
 
