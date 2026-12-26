@@ -1,6 +1,6 @@
 {
   "name": "@antelopejs/checkout-com",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Checkout.com payments for AntelopeJS: implements the generic payment interface on the unified Payments API",
   "keywords": [
     "antelopejs",

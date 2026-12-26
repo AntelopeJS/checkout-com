@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.1.3
+
+[compare changes](https://github.com/AntelopeJS/checkout-com/compare/v0.1.2...v0.1.3)
+
+### 🩹 Fixes
+
+- **payments:** Read the stored card before a payment for a customer ([#105](https://github.com/AntelopeJS/checkout-com/pull/105))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#103](https://github.com/AntelopeJS/checkout-com/pull/103))
+- **deps:** Update antelopejs packages ([#104](https://github.com/AntelopeJS/checkout-com/pull/104))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.1.2
 
 [compare changes](https://github.com/AntelopeJS/checkout-com/compare/v0.1.1...v0.1.2)
