@@ -102,10 +102,10 @@ Last code synchronization is the head of the pull request that makes `DetachPaym
 | --- | --- |
 | `src/implementations/payment/saved-methods.ts` | `RecordSavedMethod`, `RememberSave`, `FindSavedMethod`, `ReadSavedMethod`, `prunedMetadata`, `oneAtATime`, `DeleteSavedMethod`, `pruneRecords` |
 | `src/implementations/payment/follow.ts` | `LoadPayment`, which records a card on the first read past 3DS |
-| `src/implementations/payment/payments.ts` | `CreatePayment`, `initiation` and `initialPaymentOf` for `previous_payment_id`, `GetPayment` |
+| `src/implementations/payment/payments.ts` | `CreatePayment`, `savedMethodOf` and `initiation` for `previous_payment_id`, `GetPayment` |
 | `src/implementations/payment/customers.ts` | `CreateCustomer`, `ListPaymentMethods`, `DetachPaymentMethod` (through `DeleteSavedMethod`) |
 
-The `formal` entry in `verify.config.ts` covers these four files and `mapping.ts` (`ToPayment`, `WriteMetadata`, which decide whether a card is recorded). `http.ts` and `resources.ts` also shape what the chain does, but the gate does not see them. After a covered change, compare the model with these assumptions and rerun the check.
+The `formal-checks` entry in `.github/workflows/ci.yml` runs this check on a pull request that changes one of these four files or this folder, and on every merge queue run. `mapping.ts` (`ToPayment`, `IsAuthorized` and `WriteMetadata`, which decide whether a card is recorded), `http.ts` and `resources.ts` also shape what the chain does, but a pull request that changes only them runs the check in the merge queue alone. After a change to any of these files, compare the model with these assumptions and rerun the check.
 
 The coverage lines at the pinned seed are the same for both semantics, except the charge counts:
 

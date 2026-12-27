@@ -72,7 +72,7 @@ Last code synchronization is `41520b3`, the head of main when this skill was add
 | `src/config.ts` | Lines 75 and 76 turn a missing key into `""` and an empty Authorization into `undefined`. Read, not run. |
 | `.agents/skills/formal-webhook-acceptance/` | The oracle (`oracle.ts`), the generators (`deliveries.ts`, `signatures.ts`), the rules (`rules.ts`), the runner (`check.ts`), the loader (`real.ts`), the observations and the mutation runner. |
 
-`covers` in `verify.config.ts` lists `signature.ts` alone. After a change to the other rows, confirm the call and the two config lines still pass those arguments, then rerun the check.
+The `formal-checks` entry in `.github/workflows/ci.yml` runs this check on every pull request, but the check runs the code of `signature.ts` alone. After a change to `webhooks.ts` or `config.ts`, confirm the call and the two config lines still pass those arguments, then rerun the check.
 
 Generated coverage at the default seed and bounds (`--report`, a sample of 4000 with the same seed):
 
