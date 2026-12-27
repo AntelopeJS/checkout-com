@@ -3,6 +3,7 @@ import type {
   Amount,
   Payment,
   PaymentRequest,
+  PaymentStatus,
 } from "@antelopejs/interface-payment";
 import {
   CustomerNotFoundError,
@@ -253,6 +254,22 @@ function hasLeftAuthorization(payment: CkoPayment): boolean {
 }
 
 /**
+ * Checkout.com can accept a capture or a void and then decline it because the
+ * other one was applied first. The payment then ends in the other one's status.
+ */
+function assertNotOvertaken(
+  payment: Payment,
+  overtaken: PaymentStatus,
+  action: string,
+): Payment {
+  if (payment.status !== overtaken) return payment;
+  throw new InvalidPaymentStateError(
+    `Checkout.com accepted the ${action} but did not apply it: the payment is ${payment.status}`,
+    payment.status,
+  );
+}
+
+/**
  * A payment this module asked Checkout.com to capture automatically reads
  * `pending` until it is captured, and the contract allows a capture only of an
  * `authorized` one. Refusing on the creation marker rather than on the current
@@ -293,7 +310,13 @@ export async function CapturePayment(
       IsCkoActionAccepted,
     );
     assertNotAlreadyDone(accepted, "captured");
-    return FollowPayment(client, id, hasLeftAuthorization, settleTimeoutMs);
+    const payment = await FollowPayment(
+      client,
+      id,
+      hasLeftAuthorization,
+      settleTimeoutMs,
+    );
+    return assertNotOvertaken(payment, "canceled", "capture");
   });
 }
 
@@ -315,6 +338,12 @@ export async function CancelPayment(
       IsCkoActionAccepted,
     );
     assertNotAlreadyDone(accepted, "voided");
-    return FollowPayment(client, id, hasLeftAuthorization, settleTimeoutMs);
+    const payment = await FollowPayment(
+      client,
+      id,
+      hasLeftAuthorization,
+      settleTimeoutMs,
+    );
+    return assertNotOvertaken(payment, "succeeded", "void");
   });
 }
