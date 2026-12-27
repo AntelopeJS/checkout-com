@@ -36,6 +36,7 @@ export function SessionOnce(
   const remembered = sessions.get(key);
   if (remembered && remembered.until > now) return remembered.session;
   const session = create();
+  sessions.delete(key);
   sessions.set(key, { session, until: now + SESSION_LIFETIME_MS });
   forgetExpired(now);
   session.catch(() => sessions.delete(key));
