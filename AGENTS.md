@@ -11,8 +11,8 @@ The AntelopeJS module that implements `@antelopejs/interface-payment` on Checkou
 
 ## Versioning
 
-- Every 0.x `@antelopejs/*` range, consumed interfaces included, sits on the newest minor on npm and stops below the next one (`>=0.5.1 <0.6.0`); every 1.x range uses `~`. The `dependency:ranges` step of `pnpm run checks` enforces it.
-- `@antelopejs/interface-payment` (a dependency) uses `>=0.2.1 <0.3.0`. This module implements interface-payment, and a new minor may add functions it has to implement, so move to the next minor only after implementing what it adds.
+- Every 0.x `@antelopejs/*` range, consumed interfaces included, sits on the newest minor on npm and stops below the next one, written with `~` (`~0.5.1`), as every 1.x range is. The `dependency:ranges` step of `pnpm run checks` enforces it.
+- `@antelopejs/interface-payment` (a dependency) uses `~0.2.1`. This module implements interface-payment, and a new minor may add functions it has to implement, so move to the next minor only after implementing what it adds.
 - `@antelopejs/payment-subscriptions` (a devDependency, loaded by the renewal test) stays on the minor built against the same interface versions as this module. When you bump the interfaces, move it to a release built against them.
 
 ## Tests
