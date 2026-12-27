@@ -130,6 +130,23 @@ function toAmount(value: number | undefined, currency: string): Amount {
 }
 
 /**
+ * Refuses an amount in another currency than the payment's. Checkout.com takes
+ * a capture's or a refund's amount as a bare number of the payment's own minor
+ * units, so it would move that number in the wrong currency.
+ */
+export function AssertCurrency(
+  payment: CkoPayment,
+  amount: Amount | undefined,
+): void {
+  if (!amount || !payment.currency) return;
+  if (amount.currency.toUpperCase() === payment.currency.toUpperCase()) return;
+  throw new PaymentError(
+    `Payment ${payment.id} is in ${payment.currency}, not ${amount.currency}`,
+    "currency_mismatch",
+  );
+}
+
+/**
  * Splits the caller's metadata from the keys this module keeps in it.
  * Checkout.com accepts numbers and booleans as values; the contract's metadata
  * is strings, so every value is read back as one.

@@ -3,6 +3,7 @@ import type {
   Amount,
   Payment,
   PaymentRequest,
+  PaymentStatus,
 } from "@antelopejs/interface-payment";
 import {
   CustomerNotFoundError,
@@ -31,6 +32,7 @@ import type {
   CkoPaymentSource,
 } from "./cko-types";
 import {
+  AssertCurrency,
   AUTOMATIC_CAPTURE,
   CAPTURE_KEY,
   InternalMetadataOf,
@@ -252,13 +254,34 @@ function hasLeftAuthorization(payment: CkoPayment): boolean {
 }
 
 /**
+ * Checkout.com can accept a capture or a void and then decline it because the
+ * other one was applied first. The payment then ends in the other one's status.
+ */
+function assertNotOvertaken(
+  payment: Payment,
+  overtaken: PaymentStatus,
+  action: string,
+): Payment {
+  if (payment.status !== overtaken) return payment;
+  throw new InvalidPaymentStateError(
+    `Checkout.com accepted the ${action} but did not apply it: the payment is ${payment.status}`,
+    payment.status,
+  );
+}
+
+/**
  * A payment this module asked Checkout.com to capture automatically reads
  * `pending` until it is captured, and the contract allows a capture only of an
  * `authorized` one. Refusing on the creation marker rather than on the current
  * status keeps a replayed capture of an `authorizeOnly` payment answerable.
  */
-async function assertCapturable(client: CkoClient, id: string): Promise<void> {
+async function assertCapturable(
+  client: CkoClient,
+  id: string,
+  amount: Amount | undefined,
+): Promise<void> {
   const payment = await ReadPayment(client, id);
+  AssertCurrency(payment, amount);
   if (payment.metadata?.[CAPTURE_KEY] !== AUTOMATIC_CAPTURE) return;
   throw new InvalidPaymentStateError(
     "Checkout.com captures this payment by itself; it was not created with authorizeOnly",
@@ -276,7 +299,7 @@ export async function CapturePayment(
   AssertPaymentId(id);
   const { client, settleTimeoutMs } = GetAccount(provider);
   return Translating(id, ACTION_ENTITY, async () => {
-    await assertCapturable(client, id);
+    await assertCapturable(client, id, amount);
     const accepted = await client.send(
       {
         method: "POST",
@@ -287,7 +310,13 @@ export async function CapturePayment(
       IsCkoActionAccepted,
     );
     assertNotAlreadyDone(accepted, "captured");
-    return FollowPayment(client, id, hasLeftAuthorization, settleTimeoutMs);
+    const payment = await FollowPayment(
+      client,
+      id,
+      hasLeftAuthorization,
+      settleTimeoutMs,
+    );
+    return assertNotOvertaken(payment, "canceled", "capture");
   });
 }
 
@@ -309,6 +338,12 @@ export async function CancelPayment(
       IsCkoActionAccepted,
     );
     assertNotAlreadyDone(accepted, "voided");
-    return FollowPayment(client, id, hasLeftAuthorization, settleTimeoutMs);
+    const payment = await FollowPayment(
+      client,
+      id,
+      hasLeftAuthorization,
+      settleTimeoutMs,
+    );
+    return assertNotOvertaken(payment, "succeeded", "void");
   });
 }
