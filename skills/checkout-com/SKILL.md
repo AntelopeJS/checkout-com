@@ -43,6 +43,8 @@ Checkout.com has no subscription resource.
   the owner is not checked, so pass the customer whenever you know it.
 - `CreateCustomer` needs an `email`; emails are unique per account.
 - `CreateCheckoutSession` replays are recognised in-process only.
+- A capture or refund `amount` must be in the payment's currency; another one is
+  refused with `PaymentError` (`currency_mismatch`).
 - A payment captured automatically reads `pending` until Checkout.com has
   captured it; `authorized` means an `authorizeOnly` hold.
   `CapturePayment` refuses anything but an `authorizeOnly` payment

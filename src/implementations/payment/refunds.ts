@@ -15,7 +15,12 @@ import { GetAccount } from "./accounts";
 import { ReadActions, ReadPayment } from "./follow";
 import { AssertPaymentId, ParseRefundId } from "./ids";
 import type { CkoPayment, CkoRefundRequest } from "./cko-types";
-import { REFUND_REASON_KEY, ToRefund, WriteMetadata } from "./mapping";
+import {
+  AssertCurrency,
+  REFUND_REASON_KEY,
+  ToRefund,
+  WriteMetadata,
+} from "./mapping";
 
 const REFUND_ENTITY = { entity: "payment" as const, forbiddenIsState: true };
 const ALREADY_REFUNDED = 200;
@@ -49,6 +54,7 @@ export async function RefundPayment(
   const { client } = GetAccount(provider);
   return Translating(request.payment, REFUND_ENTITY, async () => {
     const payment = await ReadPayment(client, request.payment);
+    AssertCurrency(payment, request.amount);
     const sent: CkoRefundRequest = {
       metadata: WriteMetadata(request.metadata, reasonMetadata(request.reason)),
     };

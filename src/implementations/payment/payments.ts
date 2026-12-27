@@ -31,6 +31,7 @@ import type {
   CkoPaymentSource,
 } from "./cko-types";
 import {
+  AssertCurrency,
   AUTOMATIC_CAPTURE,
   CAPTURE_KEY,
   InternalMetadataOf,
@@ -257,8 +258,13 @@ function hasLeftAuthorization(payment: CkoPayment): boolean {
  * `authorized` one. Refusing on the creation marker rather than on the current
  * status keeps a replayed capture of an `authorizeOnly` payment answerable.
  */
-async function assertCapturable(client: CkoClient, id: string): Promise<void> {
+async function assertCapturable(
+  client: CkoClient,
+  id: string,
+  amount: Amount | undefined,
+): Promise<void> {
   const payment = await ReadPayment(client, id);
+  AssertCurrency(payment, amount);
   if (payment.metadata?.[CAPTURE_KEY] !== AUTOMATIC_CAPTURE) return;
   throw new InvalidPaymentStateError(
     "Checkout.com captures this payment by itself; it was not created with authorizeOnly",
@@ -276,7 +282,7 @@ export async function CapturePayment(
   AssertPaymentId(id);
   const { client, settleTimeoutMs } = GetAccount(provider);
   return Translating(id, ACTION_ENTITY, async () => {
-    await assertCapturable(client, id);
+    await assertCapturable(client, id, amount);
     const accepted = await client.send(
       {
         method: "POST",
