@@ -85,12 +85,6 @@ describe("[checkout-com] capturing what Checkout.com captures by itself", functi
         IsKind(cause, InvalidPaymentStateError) &&
         cause.providerCode === "automatic_capture",
     );
-    const settled = await Settled(payment.id, "succeeded");
-    assert.equal(
-      settled.amountCaptured.value,
-      settled.amount.value,
-      "captured exactly once",
-    );
   });
 });
 

@@ -43,8 +43,8 @@ export class StandIn {
     return this.server.stop();
   }
 
-  injectFault(fault: Fault, times = 1): void {
-    this.server.injectFault(fault, times);
+  injectFault(fault: Fault): void {
+    this.server.injectFault(fault);
   }
 
   clearFaults(): void {

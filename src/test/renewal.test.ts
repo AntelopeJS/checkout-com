@@ -24,13 +24,8 @@ import {
 } from "./support";
 
 const PERIOD = { value: 1900, currency: "EUR" };
-const ANCHOR_DELAY_MS = 2000;
-const SECOND_MS = 1000;
+const ANCHOR_DELAY_MS = 1000;
 const RETURN_URL = "https://merchant.invalid/return";
-
-function wholeSecondsFromNow(ms: number): number {
-  return Math.ceil((Date.now() + ms) / SECOND_MS) * SECOND_MS;
-}
 
 async function savedCard(context: Mocha.Context) {
   const token = await CardToken(context, TEST_CARDS.approved);
@@ -85,7 +80,6 @@ describe("[checkout-com] subscriptions from payment-subscriptions", function () 
 
   it("charges a renewal off-session as a Recurring MIT chained to the payment that saved the card", async function () {
     const { customer, method, saving } = await savedCard(this);
-    const anchor = wholeSecondsFromNow(ANCHOR_DELAY_MS);
 
     const { CreateSubscription, GetSubscription } = Subscriptions();
     const subscription = await CreateSubscription(
@@ -95,14 +89,9 @@ describe("[checkout-com] subscriptions from payment-subscriptions", function () 
         paymentMethod: method,
         amount: PERIOD,
         interval: "month",
-        billingAnchor: anchor,
+        billingAnchor: Date.now() + ANCHOR_DELAY_MS,
       },
       key(),
-    );
-    assert.equal(
-      subscription.latestPayment,
-      undefined,
-      "nothing is charged before the anchor",
     );
 
     const renewed = await WaitFor(

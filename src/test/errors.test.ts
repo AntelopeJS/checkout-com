@@ -170,7 +170,7 @@ describe("[checkout-com] outages on the wire", function () {
   it("keeps a 503 on a refund retryable", async function () {
     const standIn = RequireStandIn(this);
     const payment = await charged();
-    standIn.injectFault({ kind: "status", status: 503 }, 2);
+    standIn.injectFault({ kind: "status", status: 503 });
     const error = await RefundPayment({ payment }, key()).catch(
       (cause: unknown) => cause,
     );

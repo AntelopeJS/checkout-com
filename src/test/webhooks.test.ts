@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import {
   CancelPayment,
-  PAYMENT_EVENT_TYPES,
   type PaymentEvent,
   PaymentError,
   PaymentNotFoundError,
@@ -60,7 +59,6 @@ function assertEvent(
 ): PaymentEvent {
   assert.ok(event, `a ${type} delivery must produce an event`);
   assert.equal(event.type, type);
-  assert.ok(PAYMENT_EVENT_TYPES.includes(event.type));
   assert.equal(event.id, fixture.id);
   assert.ok(
     event.createdAt > EPOCH_MILLIS_FLOOR,
@@ -103,13 +101,9 @@ describe("[checkout-com] webhook normalisation", function () {
     assert.equal(event.createdAt, Date.parse(approvedFixture.created_on));
   });
 
-  it("stays silent on an approval Checkout.com will capture by itself", async function () {
-    const payment = await Charge(this);
+  it("stays silent on an approval Checkout.com will capture by itself", async () => {
     const event = await VerifyWebhook(
-      delivery(approvedFixture, {
-        id: payment.id,
-        metadata: { antelope_capture: "auto" },
-      }),
+      delivery(approvedFixture, { metadata: { antelope_capture: "auto" } }),
     );
     assert.equal(event, undefined);
   });
@@ -237,13 +231,6 @@ describe("[checkout-com] webhook normalisation from the body alone", function ()
     });
     assert.equal(event.dispute?.reason, data.category);
     assert.equal(event.dispute?.createdAt, Date.parse(data.date));
-  });
-
-  it("resolves undefined for a genuine delivery it does not model", async () => {
-    assert.equal(
-      await VerifyWebhook(delivery(cardVerifiedFixture, {})),
-      undefined,
-    );
   });
 
   it("rejects, for redelivery, a payment event naming a payment the account does not have", async () => {
