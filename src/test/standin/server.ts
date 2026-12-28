@@ -152,10 +152,8 @@ export class StandInServer {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
-  injectFault(fault: Fault, times = 1): void {
-    for (let index = 0; index < times; index += 1) {
-      this.faults.push(fault);
-    }
+  injectFault(fault: Fault): void {
+    this.faults.push(fault);
   }
 
   clearFaults(): void {

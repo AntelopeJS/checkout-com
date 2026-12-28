@@ -15,7 +15,8 @@ import { CurrentStandIn, type StandIn } from "./standin";
 
 export const SUITE_TIMEOUT = 60_000;
 const WAIT_TIMEOUT = 20_000;
-const WAIT_INTERVAL = 100;
+const LIVE_POLL_MS = 100;
+const STAND_IN_POLL_MS = 10;
 
 export function key(): string {
   return `checkout-com-suite-${randomUUID()}`;
@@ -86,10 +87,11 @@ export async function WaitFor<T>(
   isDone: (value: T) => boolean,
   label: string,
 ): Promise<T> {
+  const interval = IsLive() ? LIVE_POLL_MS : STAND_IN_POLL_MS;
   const deadline = Date.now() + WAIT_TIMEOUT;
   let value = await read();
   while (!isDone(value) && Date.now() < deadline) {
-    await delay(WAIT_INTERVAL);
+    await delay(interval);
     value = await read();
   }
   assert.ok(isDone(value), `${label}: last seen ${JSON.stringify(value)}`);

@@ -7,7 +7,6 @@ import {
   GetCustomer,
   GetPayment,
   ListPaymentMethods,
-  PAYMENT_METHOD_TYPES,
   type PaymentMethod,
 } from "@antelopejs/interface-payment";
 
@@ -34,7 +33,7 @@ const RETURN_URL = "https://merchant.invalid/return";
 const CHARGE = { value: 2500, currency: "EUR" };
 const RENEWAL = { value: 1000, currency: "EUR" };
 const METADATA_LIMIT = 20;
-const SAVE_HEAD_START_MS = 1500;
+const SAVE_HEAD_START_MS = 250;
 
 function chargedPaymentRequests(): JsonObject[] {
   return (CurrentStandIn()?.calls ?? [])
@@ -69,7 +68,7 @@ describe("[checkout-com] saved payment methods", function () {
     const [method] = methods;
     assert.equal(method.id, payment.paymentMethod);
     assert.equal(method.customer, customer.id);
-    assert.ok(PAYMENT_METHOD_TYPES.includes(method.type));
+    assert.equal(method.type, "card");
     assert.ok(
       method.createdAt > EPOCH_MILLIS_FLOOR,
       "createdAt is when the module saved it",
