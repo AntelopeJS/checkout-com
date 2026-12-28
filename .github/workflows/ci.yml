@@ -29,7 +29,6 @@ jobs:
         docs
       renovate-sync: false
       test-job: true
-      single-job: false
       affected-tests: true
       formal-checks: |
         [
