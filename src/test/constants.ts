@@ -3,6 +3,14 @@ export const TEST_WEBHOOK_KEY =
 export const SECONDARY_WEBHOOK_KEY = "cko-suite-secondary-signature-key";
 export const SECONDARY_WEBHOOK_AUTHORIZATION =
   "cko-suite-secondary-authorization";
+/** Example keys the package and its docs publish, by the account the suite gives each to. */
+export const PUBLISHED_WEBHOOK_KEYS = {
+  "default config": "your_webhook_signature_key",
+  README: "the workflow webhook action's signature key",
+  "workflow example": "<a key you generate>",
+  "environment placeholder": "REPLACE_VIA_ENV",
+  ellipsis: "…",
+};
 export const TEST_BILLING_COUNTRY = "FR";
 
 /** Sandbox test cards, from developer-resources/testing/test-cards. */

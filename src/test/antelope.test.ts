@@ -16,6 +16,7 @@ import {
   StandIn,
 } from "./standin";
 import {
+  PUBLISHED_WEBHOOK_KEYS,
   SECONDARY_WEBHOOK_AUTHORIZATION,
   SECONDARY_WEBHOOK_KEY,
   TEST_BILLING_COUNTRY,
@@ -99,6 +100,14 @@ function accountConfig(target: Target): Config {
         webhookAuthorization: SECONDARY_WEBHOOK_AUTHORIZATION,
         merchantInitiatedType: "Unscheduled",
       },
+      ...Object.fromEntries(
+        Object.entries(PUBLISHED_WEBHOOK_KEYS).map(
+          ([name, webhookSignatureKey]) => [
+            name,
+            { ...account, webhookSignatureKey },
+          ],
+        ),
+      ),
     },
   };
 }

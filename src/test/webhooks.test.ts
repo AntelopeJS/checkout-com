@@ -21,6 +21,7 @@ import refundedFixture from "./standin/fixtures/payment_refunded.json";
 import cardVerifiedFixture from "./standin/fixtures/card_verified.json";
 import refundDeclinedFixture from "./standin/fixtures/payment_refund_declined.json";
 import {
+  PUBLISHED_WEBHOOK_KEYS,
   SECONDARY_WEBHOOK_AUTHORIZATION,
   SECONDARY_WEBHOOK_KEY,
   TEST_WEBHOOK_KEY,
@@ -240,6 +241,25 @@ describe("[checkout-com] webhook normalisation from the body alone", function ()
           delivery(capturedFixture, { id: `pay_${"z".repeat(26)}` }),
         ),
       PaymentNotFoundError,
+    );
+  });
+});
+
+describe("[checkout-com] the webhook key of an account nobody configured", () => {
+  for (const [account, published] of Object.entries(PUBLISHED_WEBHOOK_KEYS)) {
+    it(`refuses a refund signed with the published key of the ${account}`, async () => {
+      await assert.rejects(
+        () => VerifyWebhook(delivery(refundedFixture, {}, published), account),
+        WebhookVerificationError,
+      );
+    });
+  }
+
+  it("takes a refund signed with a real key", async () => {
+    assertEvent(
+      await VerifyWebhook(delivery(refundedFixture, {})),
+      "refund.succeeded",
+      refundedFixture,
     );
   });
 });

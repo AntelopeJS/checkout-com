@@ -47,14 +47,14 @@
   },
   "dependencies": {
     "@antelopejs/interface-core": "~0.5.1",
-    "@antelopejs/interface-payment": "~0.2.1"
+    "@antelopejs/interface-payment": "~0.3.0"
   },
   "devDependencies": {
     "@antelopejs/core": "~1.27.0",
-    "@antelopejs/interface-database": "~0.4.5",
-    "@antelopejs/interface-subscriptions": "~0.1.2",
-    "@antelopejs/mongodb": "~1.10.0",
-    "@antelopejs/payment-subscriptions": "~0.1.0",
+    "@antelopejs/interface-database": "~0.5.0",
+    "@antelopejs/interface-subscriptions": "~0.2.0",
+    "@antelopejs/mongodb": "~1.11.0",
+    "@antelopejs/payment-subscriptions": "~0.2.0",
     "@antelopejs/tooling-configs": "~0.13.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^22.20.8",
@@ -82,8 +82,7 @@
     ],
     "defaultConfig": {
       "secretKey": "your_checkout_com_secret_key",
-      "processingChannelId": "your_processing_channel_id",
-      "webhookSignatureKey": "your_webhook_signature_key"
+      "processingChannelId": "your_processing_channel_id"
     },
     "test": "src/test/antelope.test.ts",
     "skills": [

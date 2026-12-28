@@ -64,6 +64,26 @@ export function DefaultBaseUrl(secretKey: string): string {
     : PRODUCTION_BASE_URL;
 }
 
+/**
+ * Example signature keys that AntelopeJS packages publish: the `defaultConfig`
+ * that `ajs project modules add` copied into projects up to 0.1.3, and the
+ * configuration examples of the docs. Anyone can sign with one, so an account
+ * that holds one has no key.
+ */
+const PUBLISHED_WEBHOOK_KEYS = new Set([
+  "your_webhook_signature_key",
+  "the workflow webhook action's signature key",
+  "<a key you generate>",
+  "REPLACE_VIA_ENV",
+  "…",
+]);
+
+function webhookKeyOf({ webhookSignatureKey = "" }: AccountConfig): string {
+  return PUBLISHED_WEBHOOK_KEYS.has(webhookSignatureKey)
+    ? ""
+    : webhookSignatureKey;
+}
+
 export function ToAccount(account: AccountConfig, config: Config): Account {
   return {
     client: new CkoClient({
@@ -72,7 +92,7 @@ export function ToAccount(account: AccountConfig, config: Config): Account {
       timeoutMs: config.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     }),
     processingChannelId: account.processingChannelId,
-    webhookSignatureKey: account.webhookSignatureKey ?? "",
+    webhookSignatureKey: webhookKeyOf(account),
     webhookAuthorization: account.webhookAuthorization || undefined,
     merchantInitiatedType: account.merchantInitiatedType ?? "Recurring",
     checkoutBillingCountry: account.checkoutBillingCountry || undefined,

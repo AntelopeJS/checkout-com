@@ -107,8 +107,8 @@ account.
 
 | Package                         | Supported | Tested with |
 | ------------------------------- | --------- | ----------- |
-| `@antelopejs/interface-core`    | `~0.5.1`  | `0.5.6`     |
-| `@antelopejs/interface-payment` | `~0.2.1`  | `0.2.4`     |
+| `@antelopejs/interface-core`    | `~0.5.1`  | `0.5.7`     |
+| `@antelopejs/interface-payment` | `~0.3.0`  | `0.3.0`     |
 
 <!-- antelopejs-docs-compat:end -->
 
