@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.2.0
+
+[compare changes](https://github.com/AntelopeJS/checkout-com/compare/v0.1.3...v0.2.0)
+
+### 🩹 Fixes
+
+- **checkout:** Keep renewed session keys, and correct stale docs ([#108](https://github.com/AntelopeJS/checkout-com/pull/108))
+- **payments:** Refuse wrong-currency amounts and report overtaken actions ([#109](https://github.com/AntelopeJS/checkout-com/pull/109))
+- Correct webhook configuration checks and move to interface-payment 0.3 ([#111](https://github.com/AntelopeJS/checkout-com/pull/111))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#106](https://github.com/AntelopeJS/checkout-com/pull/106))
+- **deps:** Update dependency @antelopejs/core to v1.27.1 ([#107](https://github.com/AntelopeJS/checkout-com/pull/107))
+
+### ✅ Tests
+
+- Drop checks that cannot fail and shorten waits ([#110](https://github.com/AntelopeJS/checkout-com/pull/110))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.1.3
 
 [compare changes](https://github.com/AntelopeJS/checkout-com/compare/v0.1.2...v0.1.3)
