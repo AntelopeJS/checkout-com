@@ -112,10 +112,14 @@ export interface CkoCreated {
   id: string;
 }
 
+export interface CkoSessionLinks {
+  redirect: CkoLink;
+}
+
 export interface CkoHostedPaymentCreated {
   id: string;
   reference?: string;
-  _links: CkoLinks;
+  _links: CkoSessionLinks;
 }
 
 export interface CkoHostedPayment {
@@ -127,7 +131,7 @@ export interface CkoHostedPayment {
   reference?: string;
   expires_on?: string;
   metadata?: CkoMetadata;
-  _links: CkoLinks;
+  _links: CkoSessionLinks;
 }
 
 /** What every delivery carries, whatever its type. Only a type this module maps has its `data` read, as a {@link CkoEventEnvelope}. */

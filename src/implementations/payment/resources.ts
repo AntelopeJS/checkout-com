@@ -20,6 +20,7 @@ import type {
   CkoHostedPaymentCreated,
   CkoInstrument,
   CkoMetadata,
+  CkoSessionLinks,
   CkoPayment,
 } from "./cko-types";
 
@@ -41,6 +42,7 @@ function isScalar(value: unknown): value is string | number | boolean {
 const IsLink = ObjectWith<CkoLink>({ href: IsText });
 const IsLinks: Guard<NonNullable<CkoLinks>> = RecordOf(IsLink);
 const IsMetadata: Guard<CkoMetadata> = RecordOf(isScalar);
+const IsSessionLinks = ObjectWith<CkoSessionLinks>({ redirect: IsLink });
 
 const IsCustomerRef = ObjectWith<CkoCustomerRef>({
   id: Optional(IsText),
@@ -131,7 +133,7 @@ export const IsCkoCreated = ObjectWith<CkoCreated>({ id: IsText });
 export const IsCkoHostedPaymentCreated = ObjectWith<CkoHostedPaymentCreated>({
   id: IsText,
   reference: Optional(IsText),
-  _links: IsLinks,
+  _links: IsSessionLinks,
 });
 
 export const IsCkoHostedPayment = ObjectWith<CkoHostedPayment>({
@@ -143,7 +145,7 @@ export const IsCkoHostedPayment = ObjectWith<CkoHostedPayment>({
   reference: Optional(IsText),
   expires_on: Optional(IsText),
   metadata: Optional(IsMetadata),
-  _links: IsLinks,
+  _links: IsSessionLinks,
 });
 
 const IsEventData = ObjectWith<CkoEventData>({
