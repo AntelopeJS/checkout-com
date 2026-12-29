@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { IsCkoPayment } from "../implementations/payment/resources";
+import {
+  IsCkoActionAccepted,
+  IsCkoActions,
+  IsCkoCustomer,
+  IsCkoEventEnvelope,
+  IsCkoHostedPayment,
+  IsCkoHostedPaymentCreated,
+  IsCkoPayment,
+} from "../implementations/payment/resources";
 import { CkoApiError, CkoClient } from "../implementations/payment/http";
 
 interface Answer {
@@ -62,27 +70,87 @@ describe("[checkout-com] client, on answers Checkout.com does not document", () 
     assert.deepEqual(error.errorCodes, []);
   });
 
-  it("refuses a successful answer that is not JSON", async () => {
-    next = { status: 200, body: "<html>gateway</html>" };
-    assert.equal(
-      (await rejection(client.send(READ, IsCkoPayment))).status,
-      200,
-    );
-  });
+  for (const [label, answer] of [
+    [
+      "a successful answer that is not JSON",
+      { status: 200, body: "<html>gateway</html>" },
+    ],
+    [
+      "an empty successful answer where a resource is expected",
+      { status: 200, body: "" },
+    ],
+    [
+      "a JSON answer that is not the resource asked for",
+      { status: 201, body: "[1,2]" },
+    ],
+  ] as const) {
+    it(`refuses ${label}`, async () => {
+      next = answer;
+      assert.equal(
+        (await rejection(client.send(READ, IsCkoPayment))).status,
+        answer.status,
+      );
+    });
+  }
 
-  it("refuses an empty successful answer where a resource is expected", async () => {
-    next = { status: 200, body: "" };
+  it("accepts minimal documented resources with extra fields and rejects malformed read fields", () => {
     assert.equal(
-      (await rejection(client.send(READ, IsCkoPayment))).status,
-      200,
+      IsCkoPayment({
+        id: "pay_1",
+        status: "Captured",
+        source: { id: "src_1" },
+        customer: { id: "cus_1" },
+        balances: {
+          total_captured: 100,
+          total_refunded: 0,
+          available_to_refund: 100,
+        },
+        extra: { ignored: true },
+      }),
+      true,
     );
-  });
-
-  it("refuses a JSON answer that is not the resource asked for", async () => {
-    next = { status: 201, body: "[1,2]" };
+    assert.equal(IsCkoPayment({ id: "pay_1", status: 123 }), false);
     assert.equal(
-      (await rejection(client.send(READ, IsCkoPayment))).status,
-      201,
+      IsCkoActions([
+        {
+          id: "act_1",
+          type: "Authorization",
+          amount: 100,
+          response_code: "10000",
+          processed_on: "2026-01-01T00:00:00Z",
+        },
+      ]),
+      true,
+    );
+    assert.equal(IsCkoActionAccepted({ action_id: "act_1" }), true);
+    assert.equal(IsCkoCustomer({ id: "cus_1" }), true);
+    assert.equal(
+      IsCkoHostedPaymentCreated({
+        id: "hpp_1",
+        _links: { redirect: { href: "https://pay.invalid/hpp_1" } },
+      }),
+      true,
+    );
+    assert.equal(
+      IsCkoHostedPayment({
+        id: "hpp_1",
+        status: "Payment Pending",
+        _links: { redirect: { href: "https://pay.invalid/hpp_1" } },
+      }),
+      true,
+    );
+    assert.equal(
+      IsCkoEventEnvelope({
+        id: "evt_1",
+        type: "dispute_received",
+        data: {
+          id: "dsp_1",
+          payment_id: "pay_1",
+          amount: 100,
+          currency: "EUR",
+        },
+      }),
+      true,
     );
   });
 });

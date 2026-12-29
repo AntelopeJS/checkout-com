@@ -5,7 +5,6 @@ import {
   type Reply,
   type Request,
   type Rule,
-  type Semantics,
   PaddedId,
   RecordOf,
   RecordedInstruments,
@@ -104,10 +103,10 @@ const ROUTES: readonly Route[] = [
 /**
  * An in-memory Checkout.com holding one customer: the endpoints the
  * saved-method chain calls, answered one request per scheduler step. A PATCH
- * of the customer's metadata either replaces the whole map, as the sandbox
- * does, or merges into it. After every step it checks the rules that must
- * hold at every step. It never refuses a write over the 20-pair limit, so
- * `MetadataLimit` sees what the module would make Checkout.com hold.
+ * of the customer's metadata replaces the whole map, as the sandbox does.
+ * After every step it checks the rules that must hold at every step. It never
+ * refuses a write over the 20-pair limit, so `MetadataLimit` sees what the
+ * module would make Checkout.com hold.
  */
 export class Provider {
   readonly customerId: string;
@@ -128,12 +127,10 @@ export class Provider {
     detachedRecorded: 0,
     lists: 0,
   };
-  private readonly semantics: Semantics;
   private charges = 0;
   private events = 0;
 
-  constructor(semantics: Semantics, run: number) {
-    this.semantics = semantics;
+  constructor(run: number) {
     this.customerId = PaddedId("cus", `run${run}`);
     this.aliases.set(this.customerId, "cus");
   }
@@ -335,10 +332,7 @@ export class Provider {
     if (!customer) return NOT_FOUND;
     if (body.metadata !== undefined) {
       this.checkSent(body.metadata, "PATCH /customers");
-      customer.metadata =
-        this.semantics === "replace"
-          ? { ...body.metadata }
-          : { ...customer.metadata, ...body.metadata };
+      customer.metadata = { ...body.metadata };
     }
     this.noteRecords();
     return reply(204);
@@ -406,12 +400,12 @@ export class Provider {
     op: Operation,
     instrument: string,
   ): Reply {
-    if (body.merchant_initiated === true) this.checkChain(op, body, instrument);
+    this.checkChain(op, body, instrument);
     if (!this.instruments.has(instrument)) return SOURCE_UNKNOWN;
     const isUnauthenticated = [...this.payments.values()].some(
       (payment) => payment.instrument === instrument && payment.inThreeDs,
     );
-    if (body.merchant_initiated === true && isUnauthenticated) {
+    if (isUnauthenticated) {
       this.breaks(
         "ChargesOnlyAuthenticated",
         `${op.label} charged ${this.alias(instrument)} off-session while its saving payment still waits for its payer`,

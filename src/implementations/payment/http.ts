@@ -1,6 +1,4 @@
-import type { JsonValue } from "./cko-types";
-import { type Guard, IsText, ListOf } from "./guards";
-import { ParseJson } from "./json";
+import { type Guard, IsObject, IsText, ListOf } from "./guards";
 
 type HttpMethod = "DELETE" | "GET" | "PATCH" | "POST";
 
@@ -23,29 +21,21 @@ export interface ClientSettings {
 }
 
 export interface CkoErrorBody {
-  request_id?: string;
   error_type?: string;
   error_codes?: string[];
 }
 
 const IDEMPOTENCY_HEADER = "Cko-Idempotency-Key";
-const NO_CONTENT = 204;
 const UNPARSEABLE = "unparseable_response";
 const IsTextList = ListOf(IsText);
 
-type JsonObject = { [key: string]: JsonValue };
-
-function isJsonObject(value: JsonValue): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function errorBodyOf(body: JsonValue): CkoErrorBody {
-  if (!isJsonObject(body)) return {};
+function errorBodyOf(body: unknown): CkoErrorBody {
   const decoded: CkoErrorBody = {};
-  const { request_id, error_type, error_codes } = body;
-  if (IsText(request_id)) decoded.request_id = request_id;
-  if (IsText(error_type)) decoded.error_type = error_type;
-  if (IsTextList(error_codes)) decoded.error_codes = error_codes;
+  if (IsObject(body)) {
+    const { error_type, error_codes } = body;
+    if (IsText(error_type)) decoded.error_type = error_type;
+    if (IsTextList(error_codes)) decoded.error_codes = error_codes;
+  }
   return decoded;
 }
 
@@ -55,7 +45,6 @@ function errorBodyOf(body: JsonValue): CkoErrorBody {
 export class CkoApiError extends Error {
   readonly errorType?: string;
   readonly errorCodes: string[];
-  readonly requestId?: string;
 
   constructor(
     readonly status: number,
@@ -67,7 +56,6 @@ export class CkoApiError extends Error {
     this.name = "CkoApiError";
     this.errorType = body.error_type;
     this.errorCodes = body.error_codes ?? [];
-    this.requestId = body.request_id;
   }
 }
 
@@ -107,14 +95,11 @@ function failureReason(cause: unknown): string {
 }
 
 type ReadBody =
-  | { kind: "json"; value: JsonValue }
+  | { kind: "json"; value: unknown }
   | { kind: "empty" }
   | { kind: "unparseable" };
 
 async function readBody(response: Response): Promise<ReadBody> {
-  if (response.status === NO_CONTENT) {
-    return { kind: "empty" };
-  }
   const text = await response.text().catch((cause: unknown) => {
     throw new CkoTransportError(failureReason(cause));
   });
@@ -122,7 +107,7 @@ async function readBody(response: Response): Promise<ReadBody> {
     return { kind: "empty" };
   }
   try {
-    return { kind: "json", value: ParseJson(text) };
+    return { kind: "json", value: JSON.parse(text) };
   } catch {
     return { kind: "unparseable" };
   }

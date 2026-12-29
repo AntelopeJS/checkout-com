@@ -14,15 +14,9 @@
  * fails for want of a method. The flow runs in saved-methods.test.ts with a
  * fresh card token, which is what a payer's browser would supply.
  */
-const EXCLUDED = new Map([
-  [
-    "customers and saved payment methods forgets a deleted customer",
-    "Checkout.com requires a customer email; see customers.test.ts",
-  ],
-  [
-    "direct payments (requires ANTELOPE_PAYMENT_TEST_METHOD) saves a method against a customer and lists it back",
-    "detaching would delete the shared test instrument; see saved-methods.test.ts",
-  ],
+const EXCLUDED = new Set([
+  "customers and saved payment methods forgets a deleted customer",
+  "direct payments (requires ANTELOPE_PAYMENT_TEST_METHOD) saves a method against a customer and lists it back",
 ]);
 
 /**
@@ -33,7 +27,6 @@ const EXCLUDED = new Map([
  */
 const NEEDS_REFUND_BALANCE = new Set([
   "[checkout-com] refunds reports a refund pending until Checkout.com processes it",
-  "[checkout-com] refunds reports an issuer's refusal of the refund as a failed call",
   "refunds (requires ANTELOPE_PAYMENT_TEST_METHOD) refunds part of a captured payment",
 ]);
 

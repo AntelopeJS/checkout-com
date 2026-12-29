@@ -133,6 +133,24 @@ describe("[checkout-com] webhook normalisation", function () {
     assert.equal(event.payment?.status, "canceled");
   });
 
+  for (const [ckoType, mapped] of [
+    ["payment_canceled", "payment.canceled"],
+    ["payment_expired", "payment.canceled"],
+    ["payment_paid", "payment.succeeded"],
+    ["payment_pending", "payment.pending"],
+  ] as const) {
+    it(`maps ${ckoType} to ${mapped}`, async function () {
+      const payment = await Settled((await Charge(this)).id, "succeeded");
+      const fixture = { ...capturedFixture, type: ckoType };
+      const event = assertEvent(
+        await VerifyWebhook(delivery(fixture, { id: payment.id })),
+        mapped,
+        fixture,
+      );
+      assert.equal(event.payment?.id, payment.id);
+    });
+  }
+
   it("reports a refund under the identifier RefundPayment returned", async function () {
     const payment = await Settled((await Charge(this)).id, "succeeded");
     const refund = await RefundPayment(

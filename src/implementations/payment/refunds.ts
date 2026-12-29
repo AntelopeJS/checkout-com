@@ -1,8 +1,5 @@
 import { IsCkoActionAccepted } from "./resources";
-import {
-  InvalidPaymentStateError,
-  PaymentNotFoundError,
-} from "@antelopejs/interface-payment";
+import { PaymentNotFoundError } from "@antelopejs/interface-payment";
 import type {
   Amount,
   Refund,
@@ -10,7 +7,7 @@ import type {
   RefundRequest,
 } from "@antelopejs/interface-payment";
 
-import { Translating } from "./errors";
+import { AssertNotAlreadyDone, Translating } from "./errors";
 import { GetAccount } from "./accounts";
 import { ReadActions, ReadPayment } from "./follow";
 import { AssertPaymentId, ParseRefundId } from "./ids";
@@ -23,7 +20,6 @@ import {
 } from "./mapping";
 
 const REFUND_ENTITY = { entity: "payment" as const, forbiddenIsState: true };
-const ALREADY_REFUNDED = 200;
 
 function reasonMetadata(
   reason: RefundReason | undefined,
@@ -70,13 +66,7 @@ export async function RefundPayment(
       },
       IsCkoActionAccepted,
     );
-    if (accepted.status === ALREADY_REFUNDED) {
-      throw new InvalidPaymentStateError(
-        "The payment is already refunded",
-        undefined,
-        "already_refunded",
-      );
-    }
+    AssertNotAlreadyDone(accepted, "refunded");
     const actionId = accepted.body.action_id;
     const actions = await ReadActions(client, request.payment);
     const action = actions.find(({ id }) => id === actionId);

@@ -1,5 +1,6 @@
 import { IsCkoCustomer, IsCkoInstrument } from "./resources";
 
+import { IsText } from "./guards";
 import type { CkoClient } from "./http";
 import { IsAuthorized } from "./mapping";
 import type { CkoCustomer, CkoMetadata, CkoPayment } from "./cko-types";
@@ -12,17 +13,13 @@ import type { CkoCustomer, CkoMetadata, CkoPayment } from "./cko-types";
  * `antelope_method_<src_…>` → `<pay_…> <saved at, epoch ms>`.
  */
 const METHOD_KEY_PREFIX = "antelope_method_";
-const IDEMPOTENCY_KEY = "antelope_idempotency";
+export const IDEMPOTENCY_KEY = "antelope_idempotency";
 const METADATA_LIMIT = 20;
 const RECORD_SEPARATOR = " ";
 
 export interface SavedMethod {
   initialPayment: string;
   savedAt: number;
-}
-
-export function IdempotencyMetadataKey(): string {
-  return IDEMPOTENCY_KEY;
 }
 
 function methodKey(instrument: string): string {
@@ -35,16 +32,12 @@ export function IsInternalCustomerKey(key: string): boolean {
 
 type MetadataValue = CkoMetadata[string] | undefined;
 
-function isString(value: MetadataValue): value is string {
-  return typeof value === "string";
-}
-
 export function ReadSavedMethod(
   metadata: CkoMetadata | undefined,
   instrument: string,
 ): SavedMethod | undefined {
   const raw = metadata?.[methodKey(instrument)];
-  if (!isString(raw)) return undefined;
+  if (!IsText(raw)) return undefined;
   const [initialPayment = "", savedAt = ""] = raw.split(RECORD_SEPARATOR);
   const time = Number(savedAt);
   return initialPayment && Number.isFinite(time)
@@ -99,19 +92,18 @@ export async function HasOtherOwner(
  * Records the payment that stored an instrument, the first time it is seen,
  * and links the instrument to the customer when nobody has it yet, as for an
  * instrument saved from an earlier payment. It rejects for an instrument that
- * another customer has. Returns whether the record is in place afterwards:
- * Checkout.com allows 20 metadata entries per customer, and a customer already
- * at the limit gets no record, which leaves later charges to Checkout.com's own
- * lookup of the initial payment.
+ * another customer has. Checkout.com allows 20 metadata entries per customer,
+ * and a customer already at the limit gets no record, which leaves later
+ * charges to Checkout.com's own lookup of the initial payment.
  */
 async function RecordSavedMethod(
   client: CkoClient,
   customerId: string,
   instrument: string,
   initialPayment: string,
-): Promise<boolean> {
+): Promise<void> {
   const customer = await ReadCustomer(client, customerId);
-  if (ReadSavedMethod(customer.metadata, instrument)) return true;
+  if (ReadSavedMethod(customer.metadata, instrument)) return;
   if (!(customer.instruments ?? []).some(({ id }) => id === instrument)) {
     if (await HasOtherOwner(client, instrument, customerId)) {
       throw new Error("the card belongs to another customer");
@@ -127,13 +119,12 @@ async function RecordSavedMethod(
     [methodKey(instrument)]:
       `${initialPayment}${RECORD_SEPARATOR}${Date.now()}`,
   };
-  if (Object.keys(metadata).length > METADATA_LIMIT) return false;
+  if (Object.keys(metadata).length > METADATA_LIMIT) return;
   await client.execute({
     method: "PATCH",
     path: `/customers/${customerId}`,
     body: { metadata },
   });
-  return true;
 }
 
 /** Whether the customer has the card, and the record of the payment that saved it. */
@@ -190,7 +181,7 @@ export async function RememberSave(
   payment: CkoPayment,
 ): Promise<void> {
   const instrument = payment.source?.id;
-  if (!isString(customer) || !instrument || !IsAuthorized(payment)) return;
+  if (!IsText(customer) || !instrument || !IsAuthorized(payment)) return;
   await oneAtATime(instrument, () =>
     oneAtATime(customer, () =>
       RecordSavedMethod(client, customer, instrument, payment.id),

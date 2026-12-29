@@ -1,6 +1,4 @@
-import { Scheme } from "./cards";
 import paymentFixture from "./fixtures/payment-201.json";
-import actionsFixture from "./fixtures/payment-actions.json";
 import detailsFixture from "./fixtures/payment-details.json";
 import declinedFixture from "./fixtures/payment-201-declined.json";
 import redirectFixture from "./fixtures/payment-202-redirect.json";
@@ -26,7 +24,7 @@ function cardSource(
     ...base,
     id: instrument.id,
     type: "card",
-    scheme: Scheme(card),
+    scheme: "Visa",
     last4: card.number.slice(-4),
     bin: card.number.slice(0, 6),
     expiry_month: card.expiryMonth,
@@ -49,15 +47,6 @@ function paymentLinks(baseUrl: string, payment: SimPayment): JsonObject {
     self: link(baseUrl, path),
     actions: link(baseUrl, `${path}/actions`),
   };
-  if (payment.balances.available_to_capture > 0) {
-    links.capture = link(baseUrl, `${path}/captures`);
-  }
-  if (payment.balances.available_to_void > 0) {
-    links.void = link(baseUrl, `${path}/voids`);
-  }
-  if (payment.balances.available_to_refund > 0) {
-    links.refund = link(baseUrl, `${path}/refunds`);
-  }
   if (payment.redirectUrl) links.redirect = { href: payment.redirectUrl };
   return links;
 }
@@ -88,11 +77,9 @@ export function PaymentResponse(
   baseUrl: string,
 ): JsonObject {
   const fixture = payment.approved ? paymentFixture : declinedFixture;
-  const [authorization] = payment.actions;
   const body: JsonObject = {
     ...structuredClone(fixture),
     id: payment.id,
-    action_id: authorization?.id,
     amount: payment.amount,
     currency: payment.currency,
     approved: payment.approved,
@@ -104,6 +91,7 @@ export function PaymentResponse(
     balances: { ...payment.balances },
     _links: paymentLinks(baseUrl, payment),
   };
+  delete body.action_id;
   return withParties(state, payment, body);
 }
 
@@ -150,7 +138,6 @@ export function PaymentDetails(
   };
   delete body["3ds"];
   delete body.eci;
-  if (payment.description) body.description = payment.description;
   if (payment.metadata) body.metadata = { ...payment.metadata };
   const view = withParties(state, payment, body);
   if (payment.redirectUrl) view.source = { type: "card" };
@@ -159,11 +146,8 @@ export function PaymentDetails(
 
 /** `GET /payments/{id}/actions`, latest first, as the docs' example shows. */
 export function PaymentActions(payment: SimPayment): JsonObject[] {
-  const [example] = actionsFixture;
   return [...payment.actions].reverse().map((action: SimAction) => {
     const body: JsonObject = {
-      ...structuredClone(example),
-      approved: undefined,
       id: action.id,
       type: action.type,
       processed_on: action.processedOn,
@@ -173,7 +157,6 @@ export function PaymentActions(payment: SimPayment): JsonObject[] {
     };
     if (action.approved !== undefined) body.approved = action.approved;
     if (action.metadata) body.metadata = { ...action.metadata };
-    if (!action.metadata) delete body.metadata;
     return body;
   });
 }

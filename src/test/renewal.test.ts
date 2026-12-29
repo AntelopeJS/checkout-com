@@ -1,51 +1,29 @@
 import assert from "node:assert/strict";
 import { SUBSCRIPTION_METADATA_KEY } from "@antelopejs/interface-subscriptions";
-import {
-  CreateCustomer,
-  CreatePayment,
-  GetPayment,
-  ListPaymentMethods,
-} from "@antelopejs/interface-payment";
+import { GetPayment, ListPaymentMethods } from "@antelopejs/interface-payment";
 
 import { Subscriptions } from "./probe";
 import { isPaymentDetails } from "./raw";
-import { TEST_CARDS } from "./constants";
 import { CurrentStandIn } from "./standin";
 import { ObjectOf } from "./standin/wire";
 import {
-  CardToken,
-  PassAuthentication,
   ReadRaw,
   SUITE_TIMEOUT,
+  SaveCard,
   WaitFor,
-  email,
   key,
   reference,
 } from "./support";
 
 const PERIOD = { value: 1900, currency: "EUR" };
 const ANCHOR_DELAY_MS = 1000;
-const RETURN_URL = "https://merchant.invalid/return";
 
 async function savedCard(context: Mocha.Context) {
-  const token = await CardToken(context, TEST_CARDS.approved);
-  const customer = await CreateCustomer({ email: email() }, key());
-  const created = await CreatePayment(
-    {
-      amount: PERIOD,
-      reference: reference(),
-      customer: customer.id,
-      paymentMethod: token,
-      savePaymentMethod: true,
-      returnUrl: RETURN_URL,
-    },
-    key(),
-  );
-  const saving = await PassAuthentication(context, created);
-  const [method] = await ListPaymentMethods(customer.id);
+  const { customer, payment: saving } = await SaveCard(context);
+  const [method] = await ListPaymentMethods(customer);
   assert.ok(method, "the saving payment must leave a method on the customer");
   assert.equal(method.id, saving.paymentMethod);
-  return { customer: customer.id, method: method.id, saving: saving.id };
+  return { customer, method: method.id, saving: saving.id };
 }
 
 function assertChainedOnTheWire(

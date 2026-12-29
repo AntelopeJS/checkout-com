@@ -31,7 +31,7 @@ export function ReadActions(
 ): Promise<CkoAction[]> {
   return client
     .send({ method: "GET", path: `/payments/${id}/actions` }, IsCkoActions)
-    .then(({ body }) => body ?? []);
+    .then(({ body }) => body);
 }
 
 /**

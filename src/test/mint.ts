@@ -88,16 +88,7 @@ export async function MintInstrument(
   cardNumber: string,
   customer?: string,
 ): Promise<string> {
-  if (!target.publicKey) {
-    throw new Error("Minting a test instrument needs a public key");
-  }
-  const { token } = await post(
-    target,
-    "/tokens",
-    target.publicKey,
-    testCard(cardNumber),
-    isTokenResponse,
-  );
+  const token = await MintToken(target, cardNumber);
   const instrument: InstrumentRequest = { type: "token", token };
   if (customer) instrument.customer = { id: customer };
   const { id } = await post(

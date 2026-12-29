@@ -10,8 +10,8 @@ import {
   type PaymentMethod,
 } from "@antelopejs/interface-payment";
 
+import { IsCkoCustomer } from "../implementations/payment/resources";
 import { MintInstrument } from "./mint";
-import { isCustomer } from "./raw";
 import { TEST_CARDS } from "./constants";
 import { CurrentStandIn } from "./standin";
 import type { JsonObject } from "./standin/wire";
@@ -21,6 +21,7 @@ import {
   ReadRaw,
   RequireStandIn,
   SUITE_TIMEOUT,
+  SaveCard,
   Settled,
   SuiteTarget,
   email,
@@ -45,29 +46,14 @@ describe("[checkout-com] saved payment methods", function () {
   this.timeout(SUITE_TIMEOUT);
 
   it("saves a method against a customer and lists it back", async function () {
-    const token = await CardToken(this, TEST_CARDS.approved);
-    const customer = await CreateCustomer({ email: email() }, key());
-    const payment = await PassAuthentication(
-      this,
-      await CreatePayment(
-        {
-          amount: CHARGE,
-          reference: reference(),
-          paymentMethod: token,
-          customer: customer.id,
-          savePaymentMethod: true,
-          returnUrl: RETURN_URL,
-        },
-        key(),
-      ),
-    );
+    const { customer, payment } = await SaveCard(this);
     assert.equal(payment.status, "succeeded");
 
-    const methods = await ListPaymentMethods(customer.id);
+    const methods = await ListPaymentMethods(customer);
     assert.equal(methods.length, 1, "the charged method must be saved");
     const [method] = methods;
     assert.equal(method.id, payment.paymentMethod);
-    assert.equal(method.customer, customer.id);
+    assert.equal(method.customer, customer);
     assert.equal(method.type, "card");
     assert.ok(
       method.createdAt > EPOCH_MILLIS_FLOOR,
@@ -81,7 +67,7 @@ describe("[checkout-com] saved payment methods", function () {
       {
         amount: RENEWAL,
         reference: reference(),
-        customer: customer.id,
+        customer,
         paymentMethod: method.id,
         offSession: true,
       },
@@ -90,33 +76,15 @@ describe("[checkout-com] saved payment methods", function () {
     await Settled(renewal.id, "succeeded");
 
     await DetachPaymentMethod(method.id, key());
-    const remaining = await ListPaymentMethods(customer.id);
+    const remaining = await ListPaymentMethods(customer);
     assert.ok(
       !remaining.some((entry: PaymentMethod) => entry.id === method.id),
     );
   });
 
   it("keeps its records out of the customer's metadata as callers see it", async function () {
-    const token = await CardToken(this, TEST_CARDS.approved);
-    const customer = await CreateCustomer(
-      { email: email(), metadata: { tier: "gold" } },
-      key(),
-    );
-    await PassAuthentication(
-      this,
-      await CreatePayment(
-        {
-          amount: CHARGE,
-          reference: reference(),
-          paymentMethod: token,
-          customer: customer.id,
-          savePaymentMethod: true,
-          returnUrl: RETURN_URL,
-        },
-        key(),
-      ),
-    );
-    assert.deepEqual((await GetCustomer(customer.id)).metadata, {
+    const { customer } = await SaveCard(this, { metadata: { tier: "gold" } });
+    assert.deepEqual((await GetCustomer(customer)).metadata, {
       tier: "gold",
     });
   });
@@ -194,32 +162,17 @@ describe("[checkout-com] saved payment methods without a record", function () {
   });
 
   it("saves without a record when the customer's metadata is full", async function () {
-    const token = await CardToken(this, TEST_CARDS.approved);
     const metadata = Object.fromEntries(
       Array.from({ length: METADATA_LIMIT - 1 }, (_, index) => [
         `field${index}`,
         "x",
       ]),
     );
-    const customer = await CreateCustomer({ email: email(), metadata }, key());
-    const payment = await PassAuthentication(
-      this,
-      await CreatePayment(
-        {
-          amount: CHARGE,
-          reference: reference(),
-          paymentMethod: token,
-          customer: customer.id,
-          savePaymentMethod: true,
-          returnUrl: RETURN_URL,
-        },
-        key(),
-      ),
-    );
+    const { customer, payment } = await SaveCard(this, { metadata });
     assert.ok(payment.paymentMethod, "the payment itself is unaffected");
-    const [method] = await ListPaymentMethods(customer.id);
+    const [method] = await ListPaymentMethods(customer);
     assert.equal(method.createdAt, 0);
-    assert.deepEqual((await GetCustomer(customer.id)).metadata, metadata);
+    assert.deepEqual((await GetCustomer(customer)).metadata, metadata);
   });
 });
 
@@ -249,26 +202,11 @@ describe("[checkout-com] metadata the module owns", function () {
   });
 
   it("drops a detached card's record from its customer", async function () {
-    const token = await CardToken(this, TEST_CARDS.approved);
-    const customer = await CreateCustomer({ email: email() }, key());
-    const saved = await PassAuthentication(
-      this,
-      await CreatePayment(
-        {
-          amount: CHARGE,
-          reference: reference(),
-          paymentMethod: token,
-          customer: customer.id,
-          savePaymentMethod: true,
-          returnUrl: RETURN_URL,
-        },
-        key(),
-      ),
-    );
-    const [method] = await ListPaymentMethods(customer.id);
+    const { customer, payment: saved } = await SaveCard(this);
+    const [method] = await ListPaymentMethods(customer);
     assert.ok(method.createdAt > EPOCH_MILLIS_FLOOR, "the card was recorded");
     await DetachPaymentMethod(method.id, key());
-    const stored = await ReadRaw(`/customers/${customer.id}`, isCustomer);
+    const stored = await ReadRaw(`/customers/${customer}`, IsCkoCustomer);
     assert.deepEqual(
       Object.keys(stored.metadata ?? {}).filter((field) =>
         field.startsWith("antelope_method_"),
@@ -329,7 +267,7 @@ describe("[checkout-com] metadata the module owns", function () {
     } finally {
       globalThis.fetch = realFetch;
     }
-    const stored = await ReadRaw(`/customers/${customer.id}`, isCustomer);
+    const stored = await ReadRaw(`/customers/${customer.id}`, IsCkoCustomer);
     assert.deepEqual(
       Object.keys(stored.metadata ?? {}).filter((field) =>
         field.startsWith("antelope_method_"),

@@ -11,10 +11,8 @@ export interface SimCard {
 }
 
 export interface SimToken {
-  id: string;
   card: SimCard;
   isUsed: boolean;
-  expiresAt: number;
 }
 
 export interface SimInstrument {
@@ -28,7 +26,6 @@ export interface SimCustomer {
   email: string;
   name?: string;
   metadata: Metadata;
-  defaultInstrument?: string;
 }
 
 export interface SimAction {
@@ -43,8 +40,6 @@ export interface SimAction {
 }
 
 export interface SimBalances {
-  total_authorized: number;
-  total_voided: number;
   available_to_void: number;
   total_captured: number;
   available_to_capture: number;
@@ -59,14 +54,11 @@ export interface SimPayment {
   status: string;
   approved: boolean;
   reference?: string;
-  description?: string;
   requestedOn: string;
   instrument?: string;
   customer?: string;
   metadata?: Metadata;
   paymentType: string;
-  isMerchantInitiated: boolean;
-  previousPaymentId?: string;
   isAutoCapture: boolean;
   responseCode: string;
   responseSummary: string;
@@ -105,8 +97,6 @@ export function NewHostedId(): string {
 
 export function EmptyBalances(): SimBalances {
   return {
-    total_authorized: 0,
-    total_voided: 0,
     available_to_void: 0,
     total_captured: 0,
     available_to_capture: 0,

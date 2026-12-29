@@ -3,8 +3,6 @@ const subscriptions = require("@antelopejs/interface-subscriptions");
 
 const PROBE = Symbol.for("antelopejs.checkout-com.renewal-probe");
 
-exports.construct = () => undefined;
-
 /**
  * A test calls into the interface from the module under test's context, which
  * does not depend on interface-subscriptions. The calls are bound here, inside
@@ -22,5 +20,3 @@ exports.start = start;
 exports.stop = () => {
   delete globalThis[PROBE];
 };
-
-exports.destroy = () => undefined;

@@ -17,7 +17,6 @@ export interface Body {
   metadata?: Metadata;
   customer?: { id: string };
   source?: { type: string; id?: string };
-  merchant_initiated?: boolean;
   previous_payment_id?: string;
 }
 
@@ -39,25 +38,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 export function IsText(value: unknown): value is string {
   return typeof value === "string";
-}
-
-function isFlag(value: unknown): value is boolean {
-  return typeof value === "boolean";
-}
-
-/** Whether a `fetch` target is the `URL` the module's client always passes. */
-export function IsUrl(value: unknown): value is URL {
-  return value instanceof URL;
-}
-
-/** Whether a thrown value is a {@link ModelGap}, which the module may have caught and hidden. */
-export function IsModelGap(value: unknown): value is ModelGap {
-  return value instanceof ModelGap;
-}
-
-/** Whether a thrown value is an `Error`, whose stack the check prints. */
-export function IsError(value: unknown): value is Error {
-  return value instanceof Error;
 }
 
 function optional<T>(guard: Guard<T>): Guard<T | undefined> {
@@ -90,7 +70,6 @@ const isBody = objectWith<Body>({
       id: optional(IsText),
     }),
   ),
-  merchant_initiated: optional(isFlag),
   previous_payment_id: optional(IsText),
 });
 

@@ -5,22 +5,18 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import fc, { type Parameters as Settings, type Scheduler } from "fast-check";
 import ts from "typescript";
 
-import { type Coverage, type Rule, type Semantics, RULES } from "./domain.mts";
+import { type Coverage, type Rule, RULES } from "./domain.mts";
 import {
   type Chain,
   type Scenario,
   RunScenario,
   Scenarios,
 } from "./scenario.mts";
-import { IsError, ModelGap } from "./wire.mts";
+import { ModelGap } from "./wire.mts";
 
 const EXIT = { ok: 0, changed: 1, tool: 2 };
 const SEED = 20261110;
 const RUNS = 1000;
-/** The semantics the sandbox showed (PATCH replaces the map), which decides the exit code. */
-const GATED: Semantics = "replace";
-/** A provider that merges a PATCH: reported for reference, never gating. */
-const OBSERVED: Semantics = "merge";
 
 /** The rules the module breaks today, with the states of each shrunk counterexample at the pinned seed. */
 const FINDINGS = new Map<string, number>();
@@ -110,11 +106,10 @@ async function loadChain(): Promise<Chain> {
   return payment;
 }
 
-/** Checks one rule under one semantics; resolves to its shrunk counterexample, or undefined when it holds. */
+/** Checks one rule; resolves to its shrunk counterexample, or undefined when it holds. */
 async function checkRule(
   chain: Chain,
   rule: Rule,
-  semantics: Semantics,
 ): Promise<Failure | undefined> {
   let last: Omit<Failure, "path" | "shrinks"> | undefined;
   let error: unknown;
@@ -123,12 +118,7 @@ async function checkRule(
     fc.scheduler(),
     async (scenario, scheduler) => {
       try {
-        const provider = await RunScenario(
-          chain,
-          scenario,
-          scheduler,
-          semantics,
-        );
+        const provider = await RunScenario(chain, scenario, scheduler);
         const broken = provider.broken.get(rule);
         if (!broken) return true;
         last = { ...broken, scenario, trace: provider.trace };
@@ -144,9 +134,7 @@ async function checkRule(
   const details = await fc.check(property, settings());
   if (!details.failed) return undefined;
   if (!last)
-    throw (
-      error ?? new ModelGap(`${rule}_${semantics} failed without breaking it`)
-    );
+    throw error ?? new ModelGap(`${rule} failed without breaking it`);
   return {
     ...last,
     path: details.counterexamplePath,
@@ -173,8 +161,8 @@ function added(total: Coverage, reached: Coverage): Coverage {
   };
 }
 
-/** Counts what the runs of one semantics reached, so a `holds` line says what it covered. */
-async function coverage(chain: Chain, semantics: Semantics): Promise<string> {
+/** Counts what the runs reached, so a `holds` line says what it covered. */
+async function coverage(chain: Chain): Promise<string> {
   let total: Coverage = {
     interleaved: 0,
     records: 0,
@@ -190,12 +178,12 @@ async function coverage(chain: Chain, semantics: Semantics): Promise<string> {
     fc.asyncProperty(Scenarios, fc.scheduler(), async (scenario, scheduler) => {
       total = added(
         total,
-        (await RunScenario(chain, scenario, scheduler, semantics)).coverage(),
+        (await RunScenario(chain, scenario, scheduler)).coverage(),
       );
     }),
     settings(),
   );
-  return `coverage ${semantics}: ${total.interleaved} of ${RUNS} runs interleave operations; ${total.records} records written, ${total.recordedAfter3ds} after 3DS; ${total.chained} off-session charges chained, ${total.unchained} not; ${total.detachedRecorded} recorded cards detached; ${total.lists} lists; saved cards left without a record: ${total.unrecordedIn3ds} still in 3DS, ${total.unrecordedAuthorized} authorized`;
+  return `coverage: ${total.interleaved} of ${RUNS} runs interleave operations; ${total.records} records written, ${total.recordedAfter3ds} after 3DS; ${total.chained} off-session charges chained, ${total.unchained} not; ${total.detachedRecorded} recorded cards detached; ${total.lists} lists; saved cards left without a record: ${total.unrecordedIn3ds} still in 3DS, ${total.unrecordedAuthorized} authorized`;
 }
 
 function describe(failure: Failure): string {
@@ -246,9 +234,8 @@ function report(results: Result[]): number {
  * the module's own CreateCustomer, CreatePayment, GetPayment,
  * ListPaymentMethods and DetachPaymentMethod run against the in-memory
  * Checkout.com of provider.mts, every request delivered through a fast-check
- * scheduler, once with PATCH replacing the customer's metadata and once with
- * it merging. Each rule of each semantics is its own property, so each broken
- * rule shrinks to its own counterexample.
+ * scheduler. Each rule is its own property, so each broken rule shrinks to its
+ * own counterexample.
  *
  * Prints the output SKILL.md lists, in its order. Exits 0 when every rule
  * matches the `FINDINGS`, 1 when a rule changed, and 2 when the check itself
@@ -260,36 +247,27 @@ async function main(): Promise<number> {
     return EXIT.tool;
   }
   const chain = await loadChain();
-  console.log(
-    `fast-check ${fc.__version}, seed ${SEED}, ${RUNS} runs per rule and semantics`,
-  );
+  console.log(`fast-check ${fc.__version}, seed ${SEED}, ${RUNS} runs per rule`);
   const results: Result[] = [];
-  console.log(await coverage(chain, GATED));
+  console.log(await coverage(chain));
   for (const rule of RULES) {
     results.push({
-      name: `${rule}_${GATED}`,
-      failure: await checkRule(chain, rule, GATED),
+      name: rule,
+      failure: await checkRule(chain, rule),
     });
   }
-  const exit = report(results);
-  console.log(await coverage(chain, OBSERVED));
-  for (const rule of RULES) {
-    const failure = await checkRule(chain, rule, OBSERVED);
-    console.log(
-      failure
-        ? `under ${OBSERVED}, ${rule} breaks (${failure.states} states): ${describe(failure)}`
-        : `under ${OBSERVED}, ${rule} holds`,
-    );
-  }
-  return exit;
+  return report(results);
 }
 
 try {
   process.exitCode = await main();
 } catch (error) {
-  const cause = IsError(error) && IsError(error.cause) ? error.cause : error;
+  const cause =
+    error instanceof Error && error.cause instanceof Error
+      ? error.cause
+      : error;
   console.error(
-    `check: ${IsError(cause) ? (cause.stack ?? cause.message) : String(cause)}`,
+    `check: ${cause instanceof Error ? (cause.stack ?? cause.message) : String(cause)}`,
   );
   process.exitCode = EXIT.tool;
 }

@@ -82,10 +82,6 @@ from its own route.
   by webhook.
 - **A payment that this module captures automatically** reads `pending`, not
   `authorized`, until Checkout.com has captured it.
-- **Saved cards are remembered on the customer.** The module records the payment
-  that stored a card in the customer's metadata (`antelope_method_…`), so later
-  off-session charges can name it as `previous_payment_id`. That record also
-  dates the card, because Checkout.com keeps no creation time for an instrument.
 
 The [documentation](./docs) covers each of these. It also says which behaviour
 the module checks only against Checkout.com's documentation, not against a live
