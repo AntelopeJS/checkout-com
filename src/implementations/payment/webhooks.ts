@@ -1,5 +1,4 @@
 import { IsCkoDelivery, IsCkoEventEnvelope } from "./resources";
-import { ParseJson } from "./json";
 import { PaymentError } from "@antelopejs/interface-payment";
 import type {
   PaymentEvent,
@@ -12,7 +11,7 @@ import { LookUp } from "./lookup";
 import { Translating } from "./errors";
 import { LoadPayment } from "./follow";
 import { AssertGenuine } from "./signature";
-import type { CkoDelivery, CkoEventEnvelope, JsonValue } from "./cko-types";
+import type { CkoDelivery, CkoEventEnvelope } from "./cko-types";
 import { type Account, GetAccount } from "./accounts";
 import {
   AUTOMATIC_CAPTURE,
@@ -26,30 +25,6 @@ import {
 const APPROVED = "payment_approved";
 const REFUNDED = "payment_refunded";
 
-const PAYMENT_EVENTS = {
-  [APPROVED]: "payment.authorized",
-  payment_canceled: "payment.canceled",
-  payment_captured: "payment.succeeded",
-  payment_declined: "payment.failed",
-  payment_expired: "payment.canceled",
-  payment_paid: "payment.succeeded",
-  payment_pending: "payment.pending",
-  payment_voided: "payment.canceled",
-} satisfies Record<string, PaymentEventType>;
-
-/**
- * Actions Checkout.com refused after accepting them, and an authentication
- * that failed. They change nothing or end the payment, so the event says what
- * the payment read back now is: a declined capture or void leaves the hold
- * `authorized`, a failed authentication leaves it `failed`. The value here is
- * the kind of record, the type comes from {@link EVENT_BY_STATUS}.
- */
-const OUTCOME_EVENTS = {
-  payment_authentication_failed: "payment.failed",
-  payment_capture_declined: "payment.authorized",
-  payment_void_declined: "payment.authorized",
-} satisfies Record<string, PaymentEventType>;
-
 const EVENT_BY_STATUS = {
   authorized: "payment.authorized",
   canceled: "payment.canceled",
@@ -59,20 +34,12 @@ const EVENT_BY_STATUS = {
   succeeded: "payment.succeeded",
 } satisfies Record<PaymentStatus, PaymentEventType>;
 
-const REFUND_EVENTS = {
-  [REFUNDED]: "refund.succeeded",
-  payment_refund_declined: "refund.failed",
-} satisfies Record<string, PaymentEventType>;
-
-const DISPUTE_EVENTS = {
-  dispute_received: "dispute.opened",
-} satisfies Record<string, PaymentEventType>;
+type EventBody = Omit<PaymentEvent, "id" | "createdAt">;
 
 type EventBuilder = (
   account: Account,
   envelope: CkoEventEnvelope,
-  type: PaymentEventType,
-) => Promise<Partial<PaymentEvent> | undefined>;
+) => Promise<EventBody | undefined>;
 
 /**
  * An approval Checkout.com will capture by itself is not a hold the backend
@@ -93,59 +60,80 @@ function isAutomaticApproval(envelope: CkoEventEnvelope): boolean {
  * from the API and reported as it is when the delivery is handled, which may
  * be later than the moment the event describes.
  */
-const paymentEvent: EventBuilder = async (account, envelope, type) => {
-  if (isAutomaticApproval(envelope)) return undefined;
-  const { data } = envelope;
-  const payment = await LoadPayment(
-    account.client,
-    data.id,
-    data.metadata?.[SAVE_FOR_KEY],
-  );
-  return { type, payment };
-};
+function paymentEvent(type: PaymentEventType): EventBuilder {
+  return async (account, envelope) => {
+    if (isAutomaticApproval(envelope)) return undefined;
+    const { data } = envelope;
+    const payment = await LoadPayment(
+      account.client,
+      data.id,
+      data.metadata?.[SAVE_FOR_KEY],
+    );
+    return { type, payment };
+  };
+}
 
+/**
+ * Actions Checkout.com refused after accepting them, and an authentication
+ * that failed. They change nothing or end the payment, so the event says what
+ * the payment read back now is: a declined capture or void leaves the hold
+ * `authorized`, a failed authentication leaves it `failed`.
+ */
 const outcomeEvent: EventBuilder = async (account, envelope) => {
   const payment = await LoadPayment(account.client, envelope.data.id);
   return { type: EVENT_BY_STATUS[payment.status], payment };
 };
 
-const refundEvent: EventBuilder = (_account, envelope, type) => {
-  const { data } = envelope;
-  const refund = ToRefund(
-    { id: data.id, status: "", currency: data.currency },
-    {
-      id: data.action_id ?? "",
-      type: "Refund",
-      amount: data.amount ?? 0,
-      approved: envelope.type === REFUNDED,
-      response_code: data.response_code ?? "",
-      response_summary: data.response_summary,
-      processed_on: data.processed_on ?? "",
-    },
-    data.action_id ?? "",
-  );
-  return Promise.resolve({ type, refund });
-};
+function refundEvent(type: PaymentEventType): EventBuilder {
+  return (_account, envelope) => {
+    const { data } = envelope;
+    const refund = ToRefund(
+      { id: data.id, status: "", currency: data.currency },
+      {
+        id: data.action_id ?? "",
+        type: "Refund",
+        amount: data.amount ?? 0,
+        approved: envelope.type === REFUNDED,
+        response_code: data.response_code ?? "",
+        response_summary: data.response_summary,
+        processed_on: data.processed_on ?? "",
+      },
+      data.action_id ?? "",
+    );
+    return Promise.resolve({ type, refund });
+  };
+}
 
-const disputeEvent: EventBuilder = (_account, envelope, type) => {
-  const { data } = envelope;
-  return Promise.resolve({
-    type,
-    dispute: ToDispute(data, envelope.created_on ?? envelope.timestamp),
+const disputeEvent: EventBuilder = (_account, envelope) =>
+  Promise.resolve({
+    type: "dispute.opened",
+    dispute: ToDispute(
+      envelope.data,
+      envelope.created_on ?? envelope.timestamp,
+    ),
   });
-};
 
-const BUILDERS: [Record<string, PaymentEventType>, EventBuilder][] = [
-  [PAYMENT_EVENTS, paymentEvent],
-  [OUTCOME_EVENTS, outcomeEvent],
-  [REFUND_EVENTS, refundEvent],
-  [DISPUTE_EVENTS, disputeEvent],
-];
+const EVENT_BUILDERS = {
+  [APPROVED]: paymentEvent("payment.authorized"),
+  payment_canceled: paymentEvent("payment.canceled"),
+  payment_captured: paymentEvent("payment.succeeded"),
+  payment_declined: paymentEvent("payment.failed"),
+  payment_expired: paymentEvent("payment.canceled"),
+  payment_paid: paymentEvent("payment.succeeded"),
+  payment_pending: paymentEvent("payment.pending"),
+  payment_voided: paymentEvent("payment.canceled"),
+  payment_authentication_failed: outcomeEvent,
+  payment_capture_declined: outcomeEvent,
+  payment_void_declined: outcomeEvent,
+  [REFUNDED]: refundEvent("refund.succeeded"),
+  payment_refund_declined: refundEvent("refund.failed"),
+  dispute_received: disputeEvent,
+} satisfies Record<string, EventBuilder>;
 
 function parseDelivery(body: Uint8Array): CkoDelivery {
-  let parsed: JsonValue;
+  let parsed: unknown;
   try {
-    parsed = ParseJson(Buffer.from(body).toString("utf8"));
+    parsed = JSON.parse(Buffer.from(body).toString("utf8"));
   } catch {
     throw new PaymentError(
       "The delivery was signed correctly but its body is not JSON",
@@ -172,22 +160,18 @@ async function buildEvent(
   account: Account,
   delivery: CkoDelivery,
 ): Promise<PaymentEvent | undefined> {
-  for (const [types, build] of BUILDERS) {
-    const type = LookUp(types, delivery.type);
-    if (!type) continue;
-    const envelope = readEnvelope(delivery);
-    return Translating(envelope.data.id, { entity: "payment" }, async () => {
-      const built = await build(account, envelope, type);
-      if (!built?.type) return undefined;
-      return {
-        ...built,
-        id: envelope.id,
-        type: built.type,
-        createdAt: ToEpochMillis(envelope.created_on ?? envelope.timestamp),
-      };
-    });
-  }
-  return undefined;
+  const build = LookUp<EventBuilder>(EVENT_BUILDERS, delivery.type);
+  if (!build) return undefined;
+  const envelope = readEnvelope(delivery);
+  return Translating(envelope.data.id, { entity: "payment" }, async () => {
+    const built = await build(account, envelope);
+    if (!built) return undefined;
+    return {
+      ...built,
+      id: envelope.id,
+      createdAt: ToEpochMillis(envelope.created_on ?? envelope.timestamp),
+    };
+  });
 }
 
 /**

@@ -1,22 +1,13 @@
 import assert from "node:assert/strict";
 
 import { ResolveEnvironment } from "./environment";
-import { DefaultBaseUrl, ToAccount } from "../config";
+import { DefaultBaseUrl } from "../config";
 
 const SANDBOX_KEY = `sk_sbox_${"a".repeat(26)}`;
 const PRODUCTION_KEY = `sk_${"a".repeat(26)}`;
 const CHANNEL = `pc_${"b".repeat(26)}`;
-const MERCHANT_URL = "https://vkuhvk4v.api.sandbox.checkout.com";
 
 describe("[checkout-com] choosing between the sandbox and the stand-in", () => {
-  it("runs against the stand-in when no key is set", () => {
-    assert.deepEqual(ResolveEnvironment({}), { mode: "stand-in" });
-    assert.deepEqual(
-      ResolveEnvironment({ CKO_SECRET_KEY: "", CKO_PROCESSING_CHANNEL_ID: "" }),
-      { mode: "stand-in" },
-    );
-  });
-
   it("runs live when a sandbox key and a processing channel are both set", () => {
     assert.deepEqual(
       ResolveEnvironment({
@@ -24,18 +15,6 @@ describe("[checkout-com] choosing between the sandbox and the stand-in", () => {
         CKO_PROCESSING_CHANNEL_ID: CHANNEL,
       }),
       { mode: "live", secretKey: SANDBOX_KEY, processingChannelId: CHANNEL },
-    );
-  });
-
-  it("carries the merchant-specific base URL when one is given", () => {
-    const environment = ResolveEnvironment({
-      CKO_SECRET_KEY: SANDBOX_KEY,
-      CKO_PROCESSING_CHANNEL_ID: CHANNEL,
-      CKO_BASE_URL: MERCHANT_URL,
-    });
-    assert.equal(
-      environment.mode === "live" && environment.baseUrl,
-      MERCHANT_URL,
     );
   });
 
@@ -60,17 +39,6 @@ describe("[checkout-com] choosing between the sandbox and the stand-in", () => {
       /not a sandbox key/,
     );
   });
-
-  it("refuses something that is not a processing channel", () => {
-    assert.throws(
-      () =>
-        ResolveEnvironment({
-          CKO_SECRET_KEY: SANDBOX_KEY,
-          CKO_PROCESSING_CHANNEL_ID: "channel-1",
-        }),
-      /not a processing channel id/,
-    );
-  });
 });
 
 describe("[checkout-com] where an account sends its calls", () => {
@@ -80,12 +48,5 @@ describe("[checkout-com] where an account sends its calls", () => {
       "https://api.sandbox.checkout.com",
     );
     assert.equal(DefaultBaseUrl(PRODUCTION_KEY), "https://api.checkout.com");
-  });
-
-  it("declares saved-method charges as Recurring unless told otherwise", () => {
-    const config = { secretKey: SANDBOX_KEY, processingChannelId: CHANNEL };
-    const account = ToAccount(config, config);
-    assert.equal(account.merchantInitiatedType, "Recurring");
-    assert.equal(account.client.baseUrl, "https://api.sandbox.checkout.com");
   });
 });

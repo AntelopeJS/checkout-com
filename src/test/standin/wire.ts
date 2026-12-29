@@ -29,10 +29,6 @@ function isJsonValue(value: unknown): value is JsonValue {
   if (typeof value !== "object") {
     return false;
   }
-  const prototype: unknown = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    return false;
-  }
   return Object.values(value).every((item) => isJsonValue(item));
 }
 

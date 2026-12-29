@@ -1,8 +1,6 @@
 import { ResolveSource } from "./vault";
-import voidAcceptedFixture from "./fixtures/void-202.json";
 import type { StandInReply, StandInRequest } from "./server";
-import refundAcceptedFixture from "./fixtures/refund-202.json";
-import { type CardBehaviour, CardOutcome, NotEnrolled } from "./cards";
+import { type CardBehaviour, CardOutcome } from "./cards";
 import refundDeclinedFixture from "./fixtures/refund-422-declined.json";
 import {
   type Amount,
@@ -38,7 +36,6 @@ const FAILED_AUTHENTICATION: CardBehaviour = {
   responseSummary: "Cardholder failed 3DS authentication",
   threeDs: "challenge",
 };
-const SELF_STORING_TYPES = new Set(["Recurring", "Installment", "Unscheduled"]);
 
 function now(): string {
   return new Date().toISOString();
@@ -67,25 +64,14 @@ function assertInitiation(context: SimContext, body: JsonObject): void {
   }
 }
 
-function isThreeDsRequested(body: JsonObject): boolean {
-  const threeDs = ObjectOf(body["3ds"]);
-  return threeDs?.enabled === true || threeDs?.enabled === "true";
-}
-
 /**
  * The sandbox answers every 3DS payment on an enrolled card with a redirect,
  * frictionless cards included (observed 2026-11-10): authentication runs in
  * the payer's browser either way.
  */
-function needsRedirect(behaviour: CardBehaviour, body: JsonObject): boolean {
-  if (behaviour.threeDs === "upgrade") return true;
-  return behaviour.threeDs !== "not_enabled" && isThreeDsRequested(body);
-}
-
-function decide(behaviour: CardBehaviour, body: JsonObject): CardBehaviour {
-  return behaviour.threeDs === "not_enabled" && isThreeDsRequested(body)
-    ? NotEnrolled()
-    : behaviour;
+function isThreeDsRequested(body: JsonObject): boolean {
+  const threeDs = ObjectOf(body["3ds"]);
+  return threeDs?.enabled === true || threeDs?.enabled === "true";
 }
 
 function newPayment(
@@ -101,14 +87,11 @@ function newPayment(
     status: "Pending",
     approved: false,
     reference: TextOf(body.reference),
-    description: TextOf(body.description),
     requestedOn: now(),
     instrument: instrument?.id,
     customer: customer ?? instrument?.customer,
     metadata: MetadataOf(body.metadata),
     paymentType: TextOf(body.payment_type) ?? REGULAR,
-    isMerchantInitiated: body.merchant_initiated === true,
-    previousPaymentId: TextOf(body.previous_payment_id),
     isAutoCapture: body.capture !== false,
     responseCode: "",
     responseSummary: "",
@@ -118,12 +101,7 @@ function newPayment(
   return payment;
 }
 
-function capture(
-  context: SimContext,
-  payment: SimPayment,
-  amount: number,
-  actionId = NewId("act"),
-) {
+function capture(payment: SimPayment, amount: number, actionId = NewId("act")) {
   const isCapturable =
     payment.status === "Authorized" &&
     amount <= payment.balances.available_to_capture;
@@ -132,11 +110,9 @@ function capture(
   payment.balances.total_captured += amount;
   payment.balances.available_to_capture = 0;
   payment.balances.available_to_void = 0;
-  payment.balances.total_voided += remainder;
   payment.balances.available_to_refund += amount;
   payment.status = remainder > 0 ? "Partially Captured" : "Captured";
   payment.actions.push({ ...action("Capture", amount), id: actionId });
-  context.events.push({ type: "payment_captured", payment: payment.id });
 }
 
 function authorize(
@@ -155,11 +131,10 @@ function authorize(
     responseSummary: behaviour.responseSummary,
   });
   if (!approved) return;
-  payment.balances.total_authorized = payment.amount;
   payment.balances.available_to_capture = payment.amount;
   payment.balances.available_to_void = payment.amount;
   if (payment.isAutoCapture) {
-    context.later(() => capture(context, payment, payment.amount));
+    context.later(() => capture(payment, payment.amount));
   }
 }
 
@@ -176,14 +151,11 @@ export function SubmitPayment(
 ): SubmittedPayment {
   const money = ParseAmount(body.currency, body.amount);
   assertInitiation(context, body);
-  const isStoring =
-    SELF_STORING_TYPES.has(TextOf(body.payment_type) ?? "") &&
-    body.merchant_initiated !== true;
-  const source = ResolveSource(context, body, isStoring);
+  const source = ResolveSource(context, body);
   const payment = newPayment(body, money, source.instrument, source.customer);
   context.state.payments.set(payment.id, payment);
-  const behaviour = CardOutcome(source.card, payment.amount);
-  if (needsRedirect(behaviour, body)) {
+  const behaviour = CardOutcome(source.card);
+  if (isThreeDsRequested(body)) {
     payment.redirectUrl = `${context.baseUrl}/3ds/${payment.id}`;
     context.challenges.set(payment.id, { behaviour, commit: source.commit });
     source.commit(true);
@@ -195,7 +167,7 @@ export function SubmitPayment(
       },
     };
   }
-  authorize(context, payment, decide(behaviour, body));
+  authorize(context, payment, behaviour);
   source.commit(payment.approved);
   return {
     payment,
@@ -266,12 +238,10 @@ function accepted(
   context: SimContext,
   payment: SimPayment,
   actionId: string,
-  fixture: JsonObject,
 ): StandInReply {
   return {
     status: ACCEPTED,
     body: {
-      ...structuredClone(fixture),
       action_id: actionId,
       reference: payment.reference,
       _links: {
@@ -300,8 +270,8 @@ export function Capture(
     throw new SimError(Problem("capture_value_greater_than_authorized"));
   }
   const actionId = NewId("act");
-  context.later(() => capture(context, payment, amount, actionId));
-  return accepted(context, payment, actionId, voidAcceptedFixture);
+  context.later(() => capture(payment, amount, actionId));
+  return accepted(context, payment, actionId);
 }
 
 /**
@@ -315,28 +285,21 @@ export function Void(context: SimContext, id: string): StandInReply {
     throw new SimError(Problem("no_balance_available_to_void"));
   const voided = action("Void", payment.balances.available_to_void);
   context.later(() => {
-    payment.balances.total_voided += payment.balances.available_to_void;
     payment.balances.available_to_void = 0;
     payment.balances.available_to_capture = 0;
     payment.status = "Voided";
     payment.actions.push(voided);
-    context.events.push({ type: "payment_voided", payment: payment.id });
   });
-  return accepted(context, payment, voided.id, voidAcceptedFixture);
+  return accepted(context, payment, voided.id);
 }
 
-function applyRefund(
-  context: SimContext,
-  payment: SimPayment,
-  refund: SimAction,
-) {
+function applyRefund(payment: SimPayment, refund: SimAction) {
   payment.balances.total_refunded += refund.amount;
   refund.approved = true;
   payment.status =
     payment.balances.available_to_refund > 0
       ? "Partially Refunded"
       : "Refunded";
-  context.events.push({ type: "payment_refunded", payment: payment.id });
 }
 
 /**
@@ -372,6 +335,6 @@ export function Refund(
   };
   payment.balances.available_to_refund -= amount;
   payment.actions.push(refund);
-  context.later(() => applyRefund(context, payment, refund));
-  return accepted(context, payment, refund.id, refundAcceptedFixture);
+  context.later(() => applyRefund(payment, refund));
+  return accepted(context, payment, refund.id);
 }

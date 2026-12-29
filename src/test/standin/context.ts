@@ -6,11 +6,6 @@ import { type JsonValue, isCount, isText } from "./wire";
 const UNPROCESSABLE = 422;
 const ACTION_DELAY_MS = 60;
 
-interface SimEvent {
-  type: string;
-  payment: string;
-}
-
 interface PendingChallenge {
   behaviour: CardBehaviour;
   commit: (isApproved: boolean) => void;
@@ -20,7 +15,6 @@ interface PendingChallenge {
 export interface SimContext {
   state: SimState;
   baseUrl: string;
-  events: SimEvent[];
   challenges: Map<string, PendingChallenge>;
   /** Refund requests the issuer will refuse outright, next first. */
   issuerRefusals: number;
@@ -79,7 +73,6 @@ export function NewContext(state: SimState, baseUrl: string): SimContext {
   return {
     state,
     baseUrl,
-    events: [],
     challenges: new Map(),
     issuerRefusals: 0,
     later(apply) {

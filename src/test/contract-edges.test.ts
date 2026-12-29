@@ -15,7 +15,7 @@ import {
   VerifyWebhook,
 } from "@antelopejs/interface-payment";
 
-import { isActions } from "./raw";
+import { IsCkoActions } from "../implementations/payment/resources";
 import { TEST_CARDS, TEST_WEBHOOK_KEY } from "./constants";
 import capturedFixture from "./standin/fixtures/payment_captured.json";
 import {
@@ -37,7 +37,7 @@ const PARTIAL = { value: 1000, currency: "EUR" };
 const ABSENT_ACTION = `act_${"z".repeat(26)}`;
 
 function actionsOf(payment: string) {
-  return ReadRaw(`/payments/${payment}/actions`, isActions);
+  return ReadRaw(`/payments/${payment}/actions`, IsCkoActions);
 }
 
 describe("[checkout-com] refunds that do not exist", function () {

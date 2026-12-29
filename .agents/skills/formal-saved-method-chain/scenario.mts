@@ -3,9 +3,9 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import fc, { type Arbitrary, type Scheduler } from "fast-check";
 
 import type * as Payment from "../../../src/implementations/payment/index.ts";
-import type { Flow, Operation, Reply, Semantics } from "./domain.mts";
+import type { Flow, Operation, Reply } from "./domain.mts";
 import { Provider } from "./provider.mts";
-import { IsModelGap, IsText, IsUrl, ModelGap, ParseBody } from "./wire.mts";
+import { IsText, ModelGap, ParseBody } from "./wire.mts";
 
 /** The module functions a run drives. */
 export type Chain = Pick<
@@ -65,7 +65,7 @@ function install(provider: Provider, scheduler: Scheduler): () => void {
   globalThis.fetch = async (url, init) => {
     try {
       const op = operation.getStore();
-      if (!op || !IsUrl(url))
+      if (!op || !(url instanceof URL))
         throw new ModelGap("a request left outside an operation");
       const body = init?.body;
       const request = {
@@ -79,7 +79,7 @@ function install(provider: Provider, scheduler: Scheduler): () => void {
       );
       return respond(provider.answer(request, op));
     } catch (error) {
-      if (IsModelGap(error)) provider.gap(error);
+      if (error instanceof ModelGap) provider.gap(error);
       throw error;
     }
   };
@@ -233,8 +233,7 @@ async function drive(
 let runs = 0;
 
 /**
- * Runs `scenario` against the module with `semantics` for PATCH; the returned
- * provider holds what broke.
+ * Runs `scenario` against the module; the returned provider holds what broke.
  *
  * One generated run: a customer created with caller metadata, then saving
  * payments and the operations that follow them, all started at once. Every
@@ -245,10 +244,9 @@ export async function RunScenario(
   module: Chain,
   scenario: Scenario,
   scheduler: Scheduler,
-  semantics: Semantics,
 ): Promise<Provider> {
   runs += 1;
-  const provider = new Provider(semantics, runs);
+  const provider = new Provider(runs);
   provider.expectCards(scenario.saves.length);
   provider.callerKeys = Object.fromEntries(
     Array.from({ length: scenario.callerKeys }, (_, index) => [

@@ -8,6 +8,7 @@ import {
   createServer,
 } from "node:http";
 
+import { Problem } from "./context";
 import {
   type JsonObject,
   type JsonValue,
@@ -18,7 +19,6 @@ import {
 export interface StandInRequest {
   method: string;
   path: string;
-  query: URLSearchParams;
   headers: IncomingHttpHeaders;
   body: JsonObject;
 }
@@ -46,10 +46,7 @@ export interface Route {
 export interface RecordedCall {
   method: string;
   path: string;
-  idempotencyKey?: string;
   body: JsonObject;
-  status: number;
-  replayed: boolean;
 }
 
 export type Fault =
@@ -67,8 +64,6 @@ interface StoredReply {
 }
 
 const IDEMPOTENCY_HEADER = "cko-idempotency-key";
-const CONFLICT = 409;
-const UNPROCESSABLE = 422;
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
 
@@ -117,7 +112,6 @@ export class StandInServer {
   readonly calls: RecordedCall[] = [];
   private readonly faults: Fault[] = [];
   private readonly replies = new Map<string, StoredReply>();
-  private readonly inFlight = new Set<string>();
   private server: Server | undefined;
 
   constructor(
@@ -196,20 +190,19 @@ export class StandInServer {
     const call: StandInRequest = {
       method: request.method ?? "GET",
       path: url.pathname,
-      query: url.searchParams,
       headers: request.headers,
       body,
     };
     const match = this.match(call);
     if (!match) {
-      return this.record(call, { status: NOT_FOUND }, false);
+      return this.record(call, { status: NOT_FOUND });
     }
     const [route, params] = match;
     if (!this.isAuthorized(request, route)) {
-      return this.record(call, { status: UNAUTHORIZED }, false);
+      return this.record(call, { status: UNAUTHORIZED });
     }
     if (!route.isIdempotent) {
-      return this.record(call, await route.handler(call, params), false);
+      return this.record(call, await route.handler(call, params));
     }
     return this.idempotent(call, route, params);
   }
@@ -230,72 +223,30 @@ export class StandInServer {
   ): Promise<StandInReply> {
     const key = idempotencyKeyOf(call.headers);
     if (!key) {
-      return this.record(call, await route.handler(call, params), false);
+      return this.record(call, await route.handler(call, params));
     }
     const stored = this.replies.get(key);
     const print = fingerprint(call.method, call.path, call.body);
     if (stored) {
-      const reply = stored.fingerprint === print ? stored.reply : mismatch();
-      return this.record(call, reply, true);
+      const reply =
+        stored.fingerprint === print
+          ? stored.reply
+          : Problem("idempotency_key_mismatch");
+      return this.record(call, reply);
     }
-    if (this.inFlight.has(key)) {
-      return this.record(call, duplicate(), true);
+    const reply = await route.handler(call, params);
+    if (isSuccess(reply.status)) {
+      this.replies.set(key, { fingerprint: print, reply });
     }
-    this.inFlight.add(key);
-    try {
-      const reply = await route.handler(call, params);
-      if (isSuccess(reply.status)) {
-        this.replies.set(key, { fingerprint: print, reply });
-      }
-      return this.record(call, reply, false);
-    } finally {
-      this.inFlight.delete(key);
-    }
+    return this.record(call, reply);
   }
 
-  private record(
-    call: StandInRequest,
-    reply: StandInReply,
-    replayed: boolean,
-  ): StandInReply {
-    const key = idempotencyKeyOf(call.headers);
-    const recorded: RecordedCall = {
+  private record(call: StandInRequest, reply: StandInReply): StandInReply {
+    this.calls.push({
       method: call.method,
       path: call.path,
       body: call.body,
-      status: reply.status,
-      replayed,
-    };
-    if (key) recorded.idempotencyKey = key;
-    this.calls.push(recorded);
+    });
     return reply;
   }
-}
-
-/**
- * A duplicate of a request still in flight. The sandbox answers it either
- * with the first request's payment or with this 409 (observed 2026-11-10: 7
- * of 8 concurrent pairs got the payment twice, 1 got the 409); the stand-in
- * always answers the 409, the case a caller must handle.
- */
-function duplicate(): StandInReply {
-  return {
-    status: CONFLICT,
-    body: {
-      request_id: "stand-in",
-      error_type: "request_invalid",
-      error_codes: ["duplicate_request"],
-    },
-  };
-}
-
-function mismatch(): StandInReply {
-  return {
-    status: UNPROCESSABLE,
-    body: {
-      request_id: "stand-in",
-      error_type: "request_invalid",
-      error_codes: ["idempotency_key_mismatch"],
-    },
-  };
 }

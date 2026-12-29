@@ -7,8 +7,8 @@ import {
   PaymentError,
 } from "@antelopejs/interface-payment";
 
+import { IsCkoCustomer } from "../implementations/payment/resources";
 import { CurrentStandIn } from "./standin";
-import { isCustomer } from "./raw";
 import { IsKind, ReadRaw, SUITE_TIMEOUT, email, key } from "./support";
 
 describe("[checkout-com] customers", function () {
@@ -51,7 +51,7 @@ describe("[checkout-com] customers", function () {
       idempotencyKey,
     );
     assert.equal(replay.id, first.id);
-    const raw = await ReadRaw(`/customers/${first.id}`, isCustomer);
+    const raw = await ReadRaw(`/customers/${first.id}`, IsCkoCustomer);
     assert.ok(
       raw.metadata?.antelope_idempotency,
       "the key's fingerprint is kept on the customer",
@@ -85,7 +85,7 @@ describe("[checkout-com] customers", function () {
       { email: email(), metadata: { tier: "gold", [forged]: "pay_x 1" } },
       key(),
     );
-    const stored = await ReadRaw(`/customers/${customer.id}`, isCustomer);
+    const stored = await ReadRaw(`/customers/${customer.id}`, IsCkoCustomer);
     assert.equal(stored.metadata?.[forged], undefined);
     assert.equal(stored.metadata?.tier, "gold");
   });

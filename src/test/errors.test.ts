@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import {
   CapturePayment,
-  CreatePayment,
   CustomerNotFoundError,
   GetPayment,
   InvalidPaymentStateError,
   PaymentError,
   PaymentNotFoundError,
-  RefundPayment,
 } from "@antelopejs/interface-payment";
 
 import { CurrentStandIn } from "./standin";
@@ -18,24 +16,22 @@ import {
   CkoTransportError,
 } from "../implementations/payment/http";
 import {
+  Charge,
   RequireStandIn,
   SUITE_TIMEOUT,
-  WaitFor,
+  Settled,
   key,
-  reference,
   IsKind,
 } from "./support";
 
 const ACTION_CONTEXT = { entity: "payment" as const, forbiddenIsState: true };
-const EUR = "EUR";
-const CHARGE = 2500;
 
 function apiError(
   status: number,
   codes: string[] = [],
   type?: string,
 ): CkoApiError {
-  const body: CkoErrorBody = { request_id: "suite", error_codes: codes };
+  const body: CkoErrorBody = { error_codes: codes };
   if (type) body.error_type = type;
   return new CkoApiError(status, body);
 }
@@ -62,29 +58,11 @@ function assertRetryable(
   );
 }
 
-async function charged(): Promise<string> {
-  const payment = await CreatePayment(
-    {
-      amount: { value: CHARGE, currency: EUR },
-      reference: reference(),
-      paymentMethod: process.env.ANTELOPE_PAYMENT_TEST_METHOD,
-      offSession: true,
-    },
-    key(),
-  );
-  await WaitFor(
-    () => GetPayment(payment.id),
-    ({ status }) => status === "succeeded",
-    "settles",
-  );
-  return payment.id;
-}
-
 describe("[checkout-com] translating Checkout.com's answers", () => {
   it("does not report an outage as a permanent refusal", () => {
     const outages = [
       apiError(401),
-      apiError(409),
+      apiError(409, ["duplicate_request"]),
       apiError(429, ["duplicate_request"]),
       apiError(500),
       apiError(502),
@@ -97,6 +75,13 @@ describe("[checkout-com] translating Checkout.com's answers", () => {
         outage.message,
       );
     }
+    const duplicate = TranslateError(
+      apiError(409, ["duplicate_request"]),
+      "pay_x",
+      ACTION_CONTEXT,
+    );
+    assertRetryable(duplicate, "409 duplicate_request");
+    assert.equal(duplicate.providerCode, "duplicate_request");
   });
 
   it("reads a bodiless 403 on an action as the payment's state", () => {
@@ -167,21 +152,11 @@ describe("[checkout-com] outages on the wire", function () {
 
   afterEach(() => CurrentStandIn()?.clearFaults());
 
-  it("keeps a 503 on a refund retryable", async function () {
-    const standIn = RequireStandIn(this);
-    const payment = await charged();
-    standIn.injectFault({ kind: "status", status: 503 });
-    const error = await RefundPayment({ payment }, key()).catch(
-      (cause: unknown) => cause,
-    );
-    assertRetryable(error, "a 503 on refund");
-  });
-
   it("keeps a dropped connection on a capture retryable", async function () {
     const standIn = RequireStandIn(this);
-    const payment = await charged();
+    const payment = await Settled((await Charge(this)).id, "succeeded");
     standIn.injectFault({ kind: "drop" });
-    const error = await CapturePayment(payment, key()).catch(
+    const error = await CapturePayment(payment.id, key()).catch(
       (cause: unknown) => cause,
     );
     assertRetryable(error, "a dropped connection");

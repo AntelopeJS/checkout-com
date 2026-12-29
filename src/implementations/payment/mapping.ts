@@ -219,16 +219,6 @@ export function ToFailure(
   return failure;
 }
 
-function redirectUrl(payment: CkoPayment): string {
-  const url = payment._links?.redirect?.href;
-  if (!url) {
-    throw new PaymentError(
-      `Payment ${payment.id} needs payer action but Checkout.com gave no redirect link`,
-    );
-  }
-  return url;
-}
-
 function failureOf(
   payment: CkoPayment,
   context: PaymentContext,
@@ -276,8 +266,8 @@ export function ToPayment(
   if (payment.source?.id) {
     normalised.paymentMethod = payment.source.id;
   }
-  if (status === "requires_action") {
-    normalised.redirectUrl = redirectUrl(payment);
+  if (status === "requires_action" && payment._links?.redirect?.href) {
+    normalised.redirectUrl = payment._links.redirect.href;
   }
   if (status === "failed") {
     normalised.failure = failureOf(payment, context);

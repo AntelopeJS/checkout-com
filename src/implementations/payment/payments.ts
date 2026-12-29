@@ -12,9 +12,9 @@ import {
 } from "@antelopejs/interface-payment";
 
 import { AssertCustomerId, AssertInstrumentId, AssertPaymentId } from "./ids";
-import type { CkoClient, CkoResponse } from "./http";
+import type { CkoClient } from "./http";
 import { type Account, GetAccount } from "./accounts";
-import { TranslateError, Translating } from "./errors";
+import { AssertNotAlreadyDone, TranslateError, Translating } from "./errors";
 import { FollowPayment, LoadPayment, ReadPayment } from "./follow";
 import {
   FindSavedMethod,
@@ -25,7 +25,6 @@ import {
 } from "./saved-methods";
 import { LookUp } from "./lookup";
 import type {
-  CkoActionAccepted,
   CkoInitiation,
   CkoPayment,
   CkoPaymentRequest,
@@ -45,7 +44,6 @@ import {
 const PAYMENT_ENTITY = { entity: "payment" as const };
 const METHOD_ENTITY = { entity: "payment method" as const };
 const ACTION_ENTITY = { entity: "payment" as const, forbiddenIsState: true };
-const ALREADY_DONE = 200;
 const MANDATE_CHALLENGE = "challenge_requested_mandate";
 
 type SourceBuilder = (id: string, isSaving: boolean) => CkoPaymentSource;
@@ -235,19 +233,6 @@ export async function GetPayment(
   return Translating(id, PAYMENT_ENTITY, () => LoadPayment(client, id));
 }
 
-function assertNotAlreadyDone(
-  response: CkoResponse<CkoActionAccepted>,
-  action: string,
-): void {
-  if (response.status === ALREADY_DONE) {
-    throw new InvalidPaymentStateError(
-      `The payment is already ${action}`,
-      undefined,
-      `already_${action}`,
-    );
-  }
-}
-
 function hasLeftAuthorization(payment: CkoPayment): boolean {
   const status = ToPaymentStatus(payment);
   return status !== "authorized" && status !== "pending";
@@ -309,7 +294,7 @@ export async function CapturePayment(
       },
       IsCkoActionAccepted,
     );
-    assertNotAlreadyDone(accepted, "captured");
+    AssertNotAlreadyDone(accepted, "captured");
     const payment = await FollowPayment(
       client,
       id,
@@ -337,7 +322,7 @@ export async function CancelPayment(
       },
       IsCkoActionAccepted,
     );
-    assertNotAlreadyDone(accepted, "voided");
+    AssertNotAlreadyDone(accepted, "voided");
     const payment = await FollowPayment(
       client,
       id,

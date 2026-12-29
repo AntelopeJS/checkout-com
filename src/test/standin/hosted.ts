@@ -1,10 +1,8 @@
 import { IssueToken } from "./vault";
 import { SubmitPayment } from "./payments";
-import createdFixture from "./fixtures/hosted-201.json";
 import pendingFixture from "./fixtures/hosted-pending.json";
 import type { StandInReply, StandInRequest } from "./server";
 import { NewHostedId, type SimHostedPayment } from "./state";
-import receivedFixture from "./fixtures/hosted-received.json";
 import { Problem, type SimContext, SimError } from "./context";
 import { type JsonObject, ObjectOf, isText } from "./wire";
 
@@ -47,7 +45,6 @@ export function CreateHostedPayment(
   return {
     status: CREATED,
     body: {
-      ...structuredClone(createdFixture),
       id: hosted.id,
       reference: request.body.reference,
       _links: {
@@ -58,13 +55,6 @@ export function CreateHostedPayment(
   };
 }
 
-function statusOf(hosted: SimHostedPayment): string {
-  return hosted.status === "Payment Pending" &&
-    hosted.createdAt + LIFETIME_MS < Date.now()
-    ? "Expired"
-    : hosted.status;
-}
-
 /** `GET /hosted-payments/{id}`, including the docs' literal "undefined". */
 export function GetHostedPayment(
   context: SimContext,
@@ -72,14 +62,11 @@ export function GetHostedPayment(
 ): StandInReply {
   const hosted = context.state.hosted.get(id);
   if (!hosted) throw new SimError({ status: NOT_FOUND });
-  const status = statusOf(hosted);
-  const fixture =
-    status === "Payment Received" ? receivedFixture : pendingFixture;
   const { request } = hosted;
   const body: JsonObject = {
-    ...structuredClone(fixture),
+    ...structuredClone(pendingFixture),
     id: hosted.id,
-    status,
+    status: hosted.status,
     payment_id: hosted.paymentId ?? "undefined",
     amount: request.amount,
     currency: request.currency,
@@ -129,7 +116,7 @@ export function PayHostedPage(
 ): string {
   const hosted = context.state.hosted.get(id);
   if (!hosted) throw new Error(`No hosted payment ${id}`);
-  const { token } = IssueToken(context, {
+  const token = IssueToken(context, {
     number: cardNumber,
     expiryMonth: 12,
     expiryYear: new Date().getFullYear() + 3,

@@ -1,8 +1,4 @@
-import {
-  IsCkoCustomer,
-  IsCkoHostedPayment,
-  IsCkoHostedPaymentCreated,
-} from "./resources";
+import { IsCkoHostedPayment, IsCkoHostedPaymentCreated } from "./resources";
 import { PaymentError } from "@antelopejs/interface-payment";
 import type {
   CheckoutSession,
@@ -12,6 +8,7 @@ import type {
 
 import { Translating } from "./errors";
 import { LoadPayment } from "./follow";
+import { ReadCustomer } from "./saved-methods";
 import { SessionOnce } from "./session-replays";
 import { type Account, GetAccount } from "./accounts";
 import { AssertCustomerId, AssertHostedPaymentId, IsPaymentId } from "./ids";
@@ -99,14 +96,8 @@ async function hostedCustomer(
 ): Promise<CkoHostedCustomer | undefined> {
   if (!customer) return undefined;
   AssertCustomerId(customer);
-  const { body } = await Translating(customer, CUSTOMER_ENTITY, () =>
-    account.client.send(
-      {
-        method: "GET",
-        path: `/customers/${customer}`,
-      },
-      IsCkoCustomer,
-    ),
+  const body = await Translating(customer, CUSTOMER_ENTITY, () =>
+    ReadCustomer(account.client, customer),
   );
   const payer: CkoHostedCustomer = { email: body.email };
   if (body.name) {

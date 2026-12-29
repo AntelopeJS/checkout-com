@@ -1,11 +1,8 @@
-import { Scheme } from "./cards";
 import tokenFixture from "./fixtures/token-201.json";
 import type { StandInReply, StandInRequest } from "./server";
 import { Problem, type SimContext, SimError } from "./context";
 import customerFixture from "./fixtures/customer-details.json";
 import instrumentFixture from "./fixtures/instrument-201.json";
-import customerCreatedFixture from "./fixtures/customer-201.json";
-import emailTakenFixture from "./fixtures/customer-422-email-exists.json";
 import {
   type JsonObject,
   type JsonValue,
@@ -26,8 +23,6 @@ const CREATED = 201;
 const OK = 200;
 const NO_CONTENT = 204;
 const NOT_FOUND = 404;
-const UNPROCESSABLE = 422;
-const TOKEN_LIFETIME_MS = 15 * 60 * 1000;
 const CUSTOMER_METADATA_PAIRS = 20;
 const CUSTOMER_METADATA_LENGTH = 100;
 
@@ -41,7 +36,7 @@ export interface ResolvedSource {
 function cardView(card: SimCard, base: JsonObject): JsonObject {
   return {
     ...base,
-    scheme: Scheme(card),
+    scheme: "Visa",
     last4: card.number.slice(-4),
     bin: card.number.slice(0, 6),
     expiry_month: card.expiryMonth,
@@ -53,8 +48,6 @@ function useToken(context: SimContext, token: JsonValue | undefined): SimCard {
   const stored = isText(token) ? context.state.tokens.get(token) : undefined;
   if (!stored) throw new SimError(Problem("token_invalid"));
   if (stored.isUsed) throw new SimError(Problem("token_used"));
-  if (stored.expiresAt < Date.now())
-    throw new SimError(Problem("token_expired"));
   stored.isUsed = true;
   return stored.card;
 }
@@ -71,11 +64,7 @@ function payingCustomer(
     return customer.id;
   }
   if (!isText(customer.email)) return undefined;
-  const existing = context.state.customerByEmail(customer.email);
-  if (existing) return existing.id;
-  const created = newCustomer(customer.email, TextOf(customer.name), {});
-  context.state.customers.set(created.id, created);
-  return created.id;
+  return context.state.customerByEmail(customer.email)?.id;
 }
 
 function storedInstrument(
@@ -92,10 +81,9 @@ function tokenSource(
   context: SimContext,
   source: JsonObject,
   customer: string | undefined,
-  isStoring: boolean,
 ): ResolvedSource {
   const card = useToken(context, source.token);
-  if (source.store_for_future_use === false && !isStoring) {
+  if (source.store_for_future_use === false) {
     return { card, customer, commit: () => undefined };
   }
   const instrument: SimInstrument = { id: NewId("src"), card, customer };
@@ -108,18 +96,17 @@ function tokenSource(
 
 /**
  * The `source` of a payment request: a single-use token (stored as a new
- * instrument once approved, unless `store_for_future_use` is false), a stored
- * instrument, or a customer's default instrument.
+ * instrument once approved, unless `store_for_future_use` is false) or a stored
+ * instrument.
  */
 export function ResolveSource(
   context: SimContext,
   body: JsonObject,
-  isStoring: boolean,
 ): ResolvedSource {
   const source = ObjectOf(body.source);
   const customer = payingCustomer(context, ObjectOf(body.customer));
   if (source?.type === "token") {
-    return tokenSource(context, source, customer, isStoring);
+    return tokenSource(context, source, customer);
   }
   if (source?.type === "id") {
     const instrument = storedInstrument(context, TextOf(source.id));
@@ -130,44 +117,17 @@ export function ResolveSource(
       commit: () => undefined,
     };
   }
-  if (source?.type === "customer") {
-    const owner = isText(source.id)
-      ? context.state.customers.get(source.id)
-      : undefined;
-    const instrument = storedInstrument(context, owner?.defaultInstrument);
-    return {
-      card: instrument.card,
-      instrument,
-      customer: owner?.id,
-      commit: () => undefined,
-    };
-  }
   throw new SimError(Problem("payment_source_required"));
 }
 
-/** A single-use token issued for a card, and when it lapses. */
-export interface IssuedToken {
-  token: string;
-  expiresAt: number;
-}
-
-/** Issues a 15-minute, single-use token for a card with a plausible number. */
-export function IssueToken(context: SimContext, card: SimCard): IssuedToken {
-  if (!/^\d{12,19}$/.test(card.number)) {
-    throw new SimError(Problem("card_number_invalid"));
-  }
+/** Issues a single-use token for a card. */
+export function IssueToken(context: SimContext, card: SimCard): string {
   const token = NewId("tok");
-  const expiresAt = Date.now() + TOKEN_LIFETIME_MS;
-  context.state.tokens.set(token, {
-    id: token,
-    card,
-    isUsed: false,
-    expiresAt,
-  });
-  return { token, expiresAt };
+  context.state.tokens.set(token, { card, isUsed: false });
+  return token;
 }
 
-/** `POST /tokens` (public key): card details for a 15-minute, single-use token. */
+/** `POST /tokens` (public key): card details for a single-use token. */
 export function CreateToken(
   context: SimContext,
   request: StandInRequest,
@@ -178,13 +138,12 @@ export function CreateToken(
     expiryMonth: Number(body.expiry_month),
     expiryYear: Number(body.expiry_year),
   };
-  const { token, expiresAt } = IssueToken(context, card);
+  const token = IssueToken(context, card);
   return {
     status: CREATED,
     body: {
       ...cardView(card, structuredClone(tokenFixture)),
       token,
-      expires_on: new Date(expiresAt).toISOString(),
     },
   };
 }
@@ -287,16 +246,13 @@ export function CreateCustomer(
     throw new SimError(Problem("customer_email_invalid"));
   }
   if (context.state.customerByEmail(email)) {
-    throw new SimError({
-      status: UNPROCESSABLE,
-      body: structuredClone(emailTakenFixture),
-    });
+    throw new SimError(Problem("customer_email_already_exists"));
   }
   const customer = newCustomer(email, TextOf(name), MetadataOf(metadata) ?? {});
   context.state.customers.set(customer.id, customer);
   return {
     status: CREATED,
-    body: { ...structuredClone(customerCreatedFixture), id: customer.id },
+    body: { id: customer.id },
   };
 }
 
@@ -329,10 +285,9 @@ export function GetCustomer(
     ),
   };
   delete body.phone;
+  delete body.default;
   if (customer.name) body.name = customer.name;
   if (!customer.name) delete body.name;
-  if (customer.defaultInstrument) body.default = customer.defaultInstrument;
-  if (!customer.defaultInstrument) delete body.default;
   return { status: OK, body };
 }
 
@@ -343,12 +298,10 @@ export function UpdateCustomer(
   id: string,
 ): StandInReply {
   const customer = customerOr404(context, id);
-  const { metadata, name, default: preferred } = request.body;
+  const { metadata } = request.body;
   assertCustomerMetadata(metadata);
   const replacement = MetadataOf(metadata);
   if (replacement) customer.metadata = replacement;
-  if (isText(name)) customer.name = name;
-  if (isText(preferred)) customer.defaultInstrument = preferred;
   return { status: NO_CONTENT };
 }
 

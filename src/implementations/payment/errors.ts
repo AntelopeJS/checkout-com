@@ -7,8 +7,10 @@ import {
   PaymentNotFoundError,
 } from "@antelopejs/interface-payment";
 
-import { CkoApiError, CkoTransportError } from "./http";
+import { CkoApiError, type CkoResponse, CkoTransportError } from "./http";
+import type { CkoActionAccepted } from "./cko-types";
 
+const ALREADY_DONE = 200;
 const NOT_FOUND = 404;
 const FORBIDDEN = 403;
 const UNPROCESSABLE = 422;
@@ -53,23 +55,12 @@ export interface ErrorContext {
   method?: string;
 }
 
-const CUSTOMER_ENTITIES = new Set<ErrorContext["entity"]>([
-  "customer",
-  "payment method",
-]);
-
-function isCustomerEntity(
-  entity: ErrorContext["entity"],
-): entity is CustomerEntity {
-  return CUSTOMER_ENTITIES.has(entity);
-}
-
 function notFound(
   id: string,
   entity: ErrorContext["entity"],
   code?: string,
 ): PaymentError {
-  if (isCustomerEntity(entity)) {
+  if (entity === "customer" || entity === "payment method") {
     return new CustomerNotFoundError(id, entity, code);
   }
   return new PaymentNotFoundError(id, entity, code);
@@ -124,11 +115,6 @@ function fromForbidden(
  * error. A call that never got an answer, a 401, a 409, a 429 or a 5xx stays a
  * plain {@link PaymentError}: each is retryable, and reporting one as "this
  * payment cannot be refunded" turns an outage into a permanent refusal.
- *
- * @param cause - The thrown value, which may not be a Checkout.com error at all
- * @param id - The identifier the call was made against, for the message
- * @param context - What a 404 and a 403 mean for this call
- * @returns The translated error, or `cause` itself when Checkout.com did not raise it
  */
 export function TranslateError<Cause>(
   cause: Cause,
@@ -156,9 +142,19 @@ export function TranslateError<Cause>(
   );
 }
 
-/**
- * Runs a Checkout.com call, translating any error it raises.
- */
+export function AssertNotAlreadyDone(
+  response: CkoResponse<CkoActionAccepted>,
+  action: string,
+): void {
+  if (response.status === ALREADY_DONE) {
+    throw new InvalidPaymentStateError(
+      `The payment is already ${action}`,
+      undefined,
+      `already_${action}`,
+    );
+  }
+}
+
 export async function Translating<T>(
   id: string,
   context: ErrorContext,

@@ -4,12 +4,14 @@ import { promisify } from "node:util";
 import { createHmac, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import {
+  CreateCustomer,
   CreatePayment,
   GetPayment,
   type Payment,
   type PaymentStatus,
 } from "@antelopejs/interface-payment";
 
+import { TEST_CARDS } from "./constants";
 import { MintToken, type Target } from "./mint";
 import { CurrentStandIn, type StandIn } from "./standin";
 
@@ -99,14 +101,13 @@ export async function WaitFor<T>(
 }
 
 const CHARGE = { value: 2500, currency: "EUR" };
+const RETURN_URL = "https://merchant.invalid/return";
 
 type PaymentRequest = Parameters<typeof CreatePayment>[0];
 
 export interface ChargeOptions {
   method?: string;
   authorizeOnly?: boolean;
-  provider?: string;
-  amount?: number;
 }
 
 /** An off-session charge on the suite's test method, or a skip without one. */
@@ -117,13 +118,43 @@ export async function Charge(
   const method = options.method ?? process.env.ANTELOPE_PAYMENT_TEST_METHOD;
   if (!method) context.skip();
   const request: PaymentRequest = {
-    amount: { ...CHARGE, value: options.amount ?? CHARGE.value },
+    amount: CHARGE,
     reference: reference(),
     paymentMethod: method,
     offSession: true,
   };
   if (options.authorizeOnly) request.authorizeOnly = true;
-  return CreatePayment(request, key(), options.provider);
+  return CreatePayment(request, key());
+}
+
+export interface SaveCardOptions {
+  provider?: string;
+  metadata?: Record<string, string>;
+}
+
+/** Creates a customer and saves a fresh approved card against them, passing 3DS. */
+export async function SaveCard(
+  context: Mocha.Context,
+  options: SaveCardOptions = {},
+): Promise<{ customer: string; payment: Payment }> {
+  const token = await CardToken(context, TEST_CARDS.approved);
+  const request: Parameters<typeof CreateCustomer>[0] = { email: email() };
+  if (options.metadata) request.metadata = options.metadata;
+  const customer = await CreateCustomer(request, key(), options.provider);
+  const created = await CreatePayment(
+    {
+      amount: CHARGE,
+      reference: reference(),
+      customer: customer.id,
+      paymentMethod: token,
+      savePaymentMethod: true,
+      returnUrl: RETURN_URL,
+    },
+    key(),
+    options.provider,
+  );
+  const payment = await PassAuthentication(context, created);
+  return { customer: customer.id, payment };
 }
 
 export function Settled(id: string, status: PaymentStatus): Promise<Payment> {

@@ -1,4 +1,4 @@
-import { IsCkoCreated, IsCkoCustomer } from "./resources";
+import { IsCkoCreated } from "./resources";
 import { createHash } from "node:crypto";
 import { PaymentError } from "@antelopejs/interface-payment";
 import type {
@@ -16,8 +16,9 @@ import { AssertCustomerId, AssertInstrumentId } from "./ids";
 import type { CkoCustomer, CkoCustomerRequest, CkoMetadata } from "./cko-types";
 import {
   DeleteSavedMethod,
-  IdempotencyMetadataKey,
+  IDEMPOTENCY_KEY,
   IsInternalCustomerKey,
+  ReadCustomer,
   ReadSavedMethod,
 } from "./saved-methods";
 
@@ -69,14 +70,8 @@ async function replayed(
   email: string,
   fingerprint: string,
 ): Promise<Customer> {
-  const { body: existing } = await client.send(
-    {
-      method: "GET",
-      path: `/customers/${encodeURIComponent(email)}`,
-    },
-    IsCkoCustomer,
-  );
-  if (existing.metadata?.[IdempotencyMetadataKey()] !== fingerprint) {
+  const existing = await ReadCustomer(client, encodeURIComponent(email));
+  if (existing.metadata?.[IDEMPOTENCY_KEY] !== fingerprint) {
     throw new PaymentError(
       `A Checkout.com customer with the email ${email} already exists`,
       EMAIL_TAKEN,
@@ -101,7 +96,7 @@ export async function CreateCustomer(
   const fingerprint = keyFingerprint(idempotencyKey);
   const metadata = {
     ...callerMetadata(request.metadata),
-    [IdempotencyMetadataKey()]: fingerprint,
+    [IDEMPOTENCY_KEY]: fingerprint,
   };
   const sent: CkoCustomerRequest = { email, metadata };
   if (request.name) {
@@ -131,16 +126,9 @@ export async function GetCustomer(
 ): Promise<Customer> {
   AssertCustomerId(id);
   const { client } = GetAccount(provider);
-  return Translating(id, CUSTOMER_ENTITY, async () => {
-    const { body } = await client.send(
-      {
-        method: "GET",
-        path: `/customers/${id}`,
-      },
-      IsCkoCustomer,
-    );
-    return toCustomer(body);
-  });
+  return Translating(id, CUSTOMER_ENTITY, async () =>
+    toCustomer(await ReadCustomer(client, id)),
+  );
 }
 
 export async function DeleteCustomer(
@@ -167,13 +155,7 @@ export async function ListPaymentMethods(
   AssertCustomerId(customer);
   const { client } = GetAccount(provider);
   return Translating(customer, CUSTOMER_ENTITY, async () => {
-    const { body } = await client.send(
-      {
-        method: "GET",
-        path: `/customers/${customer}`,
-      },
-      IsCkoCustomer,
-    );
+    const body = await ReadCustomer(client, customer);
     const methods = (body.instruments ?? []).map((instrument) =>
       ToPaymentMethod(
         instrument,

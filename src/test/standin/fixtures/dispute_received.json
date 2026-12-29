@@ -18,28 +18,6 @@
     "processing_channel_id": "c_ozdhi2aysxjebj6kumgzyrbo24",
     "entity_id": "ent_3heic3vsec6urkmvnm7uwcqr5m"
   },
-  "action_invocations": [
-    {
-      "workflow_id": "wf_brnpj6mz3ikubf4rnrwv5wf4we",
-      "workflow_action_id": "wfa_b3v2nwsecafevdlzc2y25prqjy",
-      "status": "successful",
-      "_links": {
-        "self": {
-          "href": "https://{prefix}.api.sandbox.checkout.com/workflows/events/evt_2nmevcqdpozuhcmkgvrsdkczka/actions/wfa_b3v2nwsecafevdlzc2y25prqjy"
-        }
-      }
-    },
-    {
-      "workflow_id": "wf_q4fomi4viymuloycgjd6w2xt2a",
-      "workflow_action_id": "wfa_bqcrstzhyjiujalidwp6wrikyi",
-      "status": "successful",
-      "_links": {
-        "self": {
-          "href": "https://{prefix}.api.sandbox.checkout.com/workflows/events/evt_2nmevcqdpozuhcmkgvrsdkczka/actions/wfa_bqcrstzhyjiujalidwp6wrikyi"
-        }
-      }
-    }
-  ],
   "_links": {
     "self": {
       "href": "https://{prefix}.api.sandbox.checkout.com/workflows/events/evt_2nmevcqdpozuhcmkgvrsdkczka"

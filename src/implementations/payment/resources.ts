@@ -46,25 +46,14 @@ const IsSessionLinks = ObjectWith<CkoSessionLinks>({ redirect: IsLink });
 
 const IsCustomerRef = ObjectWith<CkoCustomerRef>({
   id: Optional(IsText),
-  email: Optional(IsText),
-  name: Optional(IsText),
 });
 
 const IsSource = ObjectWith<CkoSource>({
   id: Optional(IsText),
-  type: Optional(IsText),
-  scheme: Optional(IsText),
-  last4: Optional(isTextOrCount),
-  expiry_month: Optional(IsCount),
-  expiry_year: Optional(IsCount),
 });
 
 const IsBalances = ObjectWith<CkoBalances>({
-  total_authorized: Optional(IsCount),
-  total_voided: Optional(IsCount),
-  available_to_void: Optional(IsCount),
   total_captured: Optional(IsCount),
-  available_to_capture: Optional(IsCount),
   total_refunded: Optional(IsCount),
   available_to_refund: Optional(IsCount),
 });
@@ -72,21 +61,17 @@ const IsBalances = ObjectWith<CkoBalances>({
 export const IsCkoPayment = ObjectWith<CkoPayment>({
   id: IsText,
   status: IsText,
-  action_id: Optional(IsText),
   amount: Optional(IsCount),
   currency: Optional(IsText),
-  approved: Optional(IsFlag),
   response_code: Optional(isTextOrCount),
   response_summary: Optional(IsText),
   reference: Optional(IsText),
   requested_on: Optional(IsText),
   processed_on: Optional(IsText),
-  payment_type: Optional(IsText),
   source: Optional(IsSource),
   customer: Optional(IsCustomerRef),
   balances: Optional(IsBalances),
   metadata: Optional(IsMetadata),
-  scheme_id: Optional(isTextOrCount),
   _links: Optional(IsLinks),
 });
 
@@ -98,7 +83,6 @@ const IsCkoAction = ObjectWith<CkoAction>({
   response_code: isTextOrCount,
   response_summary: Optional(IsText),
   processed_on: IsText,
-  reference: Optional(IsText),
   metadata: Optional(IsMetadata),
 });
 
@@ -106,7 +90,6 @@ export const IsCkoActions = ListOf(IsCkoAction);
 
 export const IsCkoActionAccepted = ObjectWith<CkoActionAccepted>({
   action_id: IsText,
-  reference: Optional(IsText),
 });
 
 export const IsCkoInstrument = ObjectWith<CkoInstrument>({
@@ -123,7 +106,6 @@ export const IsCkoCustomer = ObjectWith<CkoCustomer>({
   id: IsText,
   email: Optional(IsText),
   name: Optional(IsText),
-  default: Optional(IsText),
   metadata: Optional(IsMetadata),
   instruments: Optional(ListOf(IsCkoInstrument)),
 });
@@ -132,7 +114,6 @@ export const IsCkoCreated = ObjectWith<CkoCreated>({ id: IsText });
 
 export const IsCkoHostedPaymentCreated = ObjectWith<CkoHostedPaymentCreated>({
   id: IsText,
-  reference: Optional(IsText),
   _links: IsSessionLinks,
 });
 
@@ -140,9 +121,6 @@ export const IsCkoHostedPayment = ObjectWith<CkoHostedPayment>({
   id: IsText,
   status: IsText,
   payment_id: Optional(IsText),
-  amount: Optional(IsCount),
-  currency: Optional(IsText),
-  reference: Optional(IsText),
   expires_on: Optional(IsText),
   metadata: Optional(IsMetadata),
   _links: IsSessionLinks,
@@ -159,7 +137,6 @@ const IsEventData = ObjectWith<CkoEventData>({
   metadata: Optional(IsMetadata),
   payment_id: Optional(IsText),
   category: Optional(IsText),
-  reason_code: Optional(IsText),
   date: Optional(IsText),
 });
 

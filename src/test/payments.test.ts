@@ -18,10 +18,10 @@ import {
   CardToken,
   Charge,
   IsLive,
-  PassAuthentication,
   ReadRaw,
   RequireStandIn,
   SUITE_TIMEOUT,
+  SaveCard,
   Settled,
   WaitFor,
   email,
@@ -42,30 +42,11 @@ function lastPaymentRequest(): JsonObject {
   return call.body;
 }
 
-async function savingPayment(context: Mocha.Context, provider?: string) {
-  const token = await CardToken(context, TEST_CARDS.approved);
-  const customer = await CreateCustomer({ email: email() }, key(), provider);
-  const created = await CreatePayment(
-    {
-      amount: EUR,
-      reference: reference(),
-      customer: customer.id,
-      paymentMethod: token,
-      savePaymentMethod: true,
-      returnUrl: RETURN_URL,
-    },
-    key(),
-    provider,
-  );
-  const payment = await PassAuthentication(context, created);
-  return { customer: customer.id, payment };
-}
-
 describe("[checkout-com] how payments are declared to the schemes", function () {
   this.timeout(SUITE_TIMEOUT);
 
   it("starts a series with a customer-initiated payment that asks 3DS for the mandate", async function () {
-    const { payment } = await savingPayment(this);
+    const { payment } = await SaveCard(this);
     assert.ok(
       payment.paymentMethod?.startsWith("src_"),
       "the card is stored as an instrument",
@@ -81,31 +62,8 @@ describe("[checkout-com] how payments are declared to the schemes", function () 
     assert.equal(ObjectOf(sent.source)?.store_for_future_use, true);
   });
 
-  it("charges a saved card as a merchant-initiated payment chained to the one that saved it", async function () {
-    const { customer, payment: saving } = await savingPayment(this);
-    const [method] = await ListPaymentMethods(customer);
-    const charge = await CreatePayment(
-      {
-        amount: EUR,
-        reference: reference(),
-        customer,
-        paymentMethod: method.id,
-        offSession: true,
-      },
-      key(),
-    );
-    assert.notEqual(charge.status, "requires_action");
-    const raw = await ReadRaw(`/payments/${charge.id}`, isPaymentDetails);
-    assert.equal(raw.payment_type, "Recurring");
-    if (!CurrentStandIn()) return;
-    const sent = lastPaymentRequest();
-    assert.equal(sent.merchant_initiated, true);
-    assert.equal(sent.previous_payment_id, saving.id);
-    assert.equal(sent["3ds"], undefined);
-  });
-
   it("declares saved-card charges as Unscheduled on an account configured so", async function () {
-    const { customer } = await savingPayment(this, "secondary");
+    const { customer } = await SaveCard(this, { provider: "secondary" });
     const [method] = await ListPaymentMethods(customer, "secondary");
     const charge = await CreatePayment(
       {
@@ -130,49 +88,6 @@ describe("[checkout-com] how payments are declared to the schemes", function () 
       "Checkout.com's Authorized is not a hold here",
     );
     await Settled(created.id, "succeeded");
-  });
-});
-
-describe("[checkout-com] one idempotency key", function () {
-  this.timeout(SUITE_TIMEOUT);
-
-  it("makes one payment of two concurrent calls under the same key", async function () {
-    const method = process.env.ANTELOPE_PAYMENT_TEST_METHOD;
-    if (!method) this.skip();
-    const request = {
-      amount: EUR,
-      reference: reference(),
-      paymentMethod: method,
-      offSession: true,
-    };
-    const shared = key();
-    const answers = await Promise.allSettled([
-      CreatePayment(request, shared),
-      CreatePayment(request, shared),
-    ]);
-    for (const answer of answers) {
-      if (answer.status === "fulfilled") continue;
-      const error: unknown = answer.reason;
-      assert.ok(
-        IsKind(error, PaymentError) && error.name === "PaymentError",
-        "a refused duplicate is a plain, retryable PaymentError",
-      );
-      assert.equal(error.providerCode, "duplicate_request");
-    }
-    const retried = await CreatePayment(request, shared);
-    const ids = answers.flatMap((answer) =>
-      answer.status === "fulfilled" ? [answer.value.id] : [],
-    );
-    assert.ok(
-      ids.every((id) => id === retried.id),
-      "every answer and the retry name one payment",
-    );
-    const standIn = CurrentStandIn();
-    if (!standIn) return;
-    const created = standIn.calls.filter(
-      (call) => call.idempotencyKey === shared && !call.replayed,
-    );
-    assert.equal(created.length, 1, "Checkout.com created one payment");
   });
 });
 

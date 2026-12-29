@@ -14,7 +14,6 @@ export const RULES = [
 ] as const;
 
 export type Rule = (typeof RULES)[number];
-export type Semantics = "replace" | "merge";
 export type Flow = "frictionless" | "3ds";
 
 /** What one `GET /customers/{id}` showed the operation that sent it. */

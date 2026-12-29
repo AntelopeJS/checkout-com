@@ -1,12 +1,3 @@
-/** A value as JSON carries it. */
-export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
-
 type CkoScalar = string | number | boolean;
 
 export type CkoMetadata = Record<string, CkoScalar>;
@@ -22,28 +13,17 @@ interface CkoLinks {
 }
 
 interface CkoBalances {
-  total_authorized?: number;
-  total_voided?: number;
-  available_to_void?: number;
   total_captured?: number;
-  available_to_capture?: number;
   total_refunded?: number;
   available_to_refund?: number;
 }
 
 interface CkoSource {
   id?: string;
-  type?: string;
-  scheme?: string;
-  last4?: string | number;
-  expiry_month?: number;
-  expiry_year?: number;
 }
 
 interface CkoCustomerRef {
   id?: string;
-  email?: string;
-  name?: string;
 }
 
 /**
@@ -54,21 +34,17 @@ interface CkoCustomerRef {
 export interface CkoPayment {
   id: string;
   status: string;
-  action_id?: string;
   amount?: number;
   currency?: string;
-  approved?: boolean;
   response_code?: string | number;
   response_summary?: string;
   reference?: string;
   requested_on?: string;
   processed_on?: string;
-  payment_type?: string;
   source?: CkoSource;
   customer?: CkoCustomerRef;
   balances?: CkoBalances;
   metadata?: CkoMetadata;
-  scheme_id?: string | number;
   _links?: CkoLinks;
 }
 
@@ -80,13 +56,11 @@ export interface CkoAction {
   response_code: string | number;
   response_summary?: string;
   processed_on: string;
-  reference?: string;
   metadata?: CkoMetadata;
 }
 
 export interface CkoActionAccepted {
   action_id: string;
-  reference?: string;
 }
 
 export interface CkoInstrument {
@@ -103,7 +77,6 @@ export interface CkoCustomer {
   id: string;
   email?: string;
   name?: string;
-  default?: string;
   metadata?: CkoMetadata;
   instruments?: CkoInstrument[];
 }
@@ -118,7 +91,6 @@ export interface CkoSessionLinks {
 
 export interface CkoHostedPaymentCreated {
   id: string;
-  reference?: string;
   _links: CkoSessionLinks;
 }
 
@@ -126,9 +98,6 @@ export interface CkoHostedPayment {
   id: string;
   status: string;
   payment_id?: string;
-  amount?: number;
-  currency?: string;
-  reference?: string;
   expires_on?: string;
   metadata?: CkoMetadata;
   _links: CkoSessionLinks;
@@ -166,7 +135,6 @@ export interface CkoDisputeEventData {
   amount?: number;
   currency?: string;
   category?: string;
-  reason_code?: string;
   date?: string;
 }
 

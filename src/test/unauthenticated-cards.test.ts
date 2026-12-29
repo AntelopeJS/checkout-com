@@ -32,50 +32,22 @@ describe("[checkout-com] cards the payer never authenticated", function () {
 
   it("lists no card for a saving payment still waiting for its payer", async function () {
     const customer = await CreateCustomer({ email: email() }, key());
-    const saving = await CreatePayment(
-      {
-        amount: CHARGE,
-        reference: reference(),
-        paymentMethod: await CardToken(this, TEST_CARDS.approved),
-        customer: customer.id,
-        savePaymentMethod: true,
-        returnUrl: RETURN_URL,
-      },
+    const payment = await CreatePayment(
+      saving(await CardToken(this, TEST_CARDS.approved), customer.id),
       key(),
     );
-    assert.equal(saving.status, "requires_action");
+    assert.equal(payment.status, "requires_action");
     assert.equal(
-      saving.customer,
+      payment.customer,
       customer.id,
       "the payment names its customer",
     );
-    const read = await GetPayment(saving.id);
+    const read = await GetPayment(payment.id);
     assert.equal(read.customer, customer.id, "a read names it too");
     assert.deepEqual(
       await ListPaymentMethods(customer.id),
       [],
       "a card the payer has not authenticated is not the customer's",
-    );
-  });
-
-  it("refuses an off-session charge for a customer of a card that customer does not have", async function () {
-    const target = SuiteTarget();
-    if (!target.publicKey) this.skip();
-    const instrument = await MintInstrument(target, TEST_CARDS.approved);
-    const customer = await CreateCustomer({ email: email() }, key());
-    await assert.rejects(
-      () =>
-        CreatePayment(
-          {
-            amount: CHARGE,
-            reference: reference(),
-            customer: customer.id,
-            paymentMethod: instrument,
-            offSession: true,
-          },
-          key(),
-        ),
-      CustomerNotFoundError,
     );
   });
 });
@@ -90,14 +62,7 @@ describe("[checkout-com] the customer of a saving payment", function () {
     await assert.rejects(
       () =>
         CreatePayment(
-          {
-            amount: CHARGE,
-            reference: paymentReference,
-            paymentMethod: token,
-            customer: absent,
-            savePaymentMethod: true,
-            returnUrl: RETURN_URL,
-          },
+          { ...saving(token, absent), reference: paymentReference },
           key(),
         ),
       CustomerNotFoundError,
@@ -124,18 +89,7 @@ describe("[checkout-com] the customer of a saving payment", function () {
     ]) {
       const token = await CardToken(this, TEST_CARDS.approved);
       await assert.rejects(
-        () =>
-          CreatePayment(
-            {
-              amount: CHARGE,
-              reference: reference(),
-              paymentMethod: token,
-              customer: disguised,
-              savePaymentMethod: true,
-              returnUrl: RETURN_URL,
-            },
-            key(),
-          ),
+        () => CreatePayment(saving(token, disguised), key()),
         CustomerNotFoundError,
         disguised,
       );
@@ -200,24 +154,29 @@ describe("[checkout-com] a stored card and the customer of the request", functio
     });
   }
 
-  it("refuses an on-session payment for a customer of a card nobody has", async function () {
-    const paymentMethod = await mint(this);
-    const customer = await newCustomer();
-    await assert.rejects(
-      () =>
-        CreatePayment(
-          {
-            amount: CHARGE,
-            reference: reference(),
-            paymentMethod,
-            customer,
-            returnUrl: RETURN_URL,
-          },
-          key(),
-        ),
-      CustomerNotFoundError,
-    );
-  });
+  for (const [kind, options] of [
+    ["an on-session", { returnUrl: RETURN_URL }],
+    ["an off-session", { offSession: true }],
+  ] as const) {
+    it(`refuses ${kind} payment for a customer of a card nobody has`, async function () {
+      const paymentMethod = await mint(this);
+      const customer = await newCustomer();
+      await assert.rejects(
+        () =>
+          CreatePayment(
+            {
+              amount: CHARGE,
+              reference: reference(),
+              paymentMethod,
+              customer,
+              ...options,
+            },
+            key(),
+          ),
+        CustomerNotFoundError,
+      );
+    });
+  }
 
   it("charges the customer's own card on-session", async function () {
     const customer = await newCustomer();
