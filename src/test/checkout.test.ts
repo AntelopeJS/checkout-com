@@ -72,6 +72,37 @@ describe("[checkout-com] hosted checkout", function () {
     );
   });
 
+  it("fails a creation answered without a redirect link", async function () {
+    const standIn = RequireStandIn(this);
+    standIn.injectFault({
+      kind: "status",
+      status: 201,
+      body: { id: "hpp_withoutlink1", _links: {} },
+    });
+    await assert.rejects(
+      () => CreateCheckoutSession(session(), key()),
+      (cause: unknown) =>
+        IsKind(cause, PaymentError) &&
+        cause.providerCode === "unexpected_response",
+    );
+  });
+
+  it("fails a read answered without a redirect link", async function () {
+    const standIn = RequireStandIn(this);
+    const created = await CreateCheckoutSession(session(), key());
+    standIn.injectFault({
+      kind: "status",
+      status: 200,
+      body: { id: created.id, status: "Payment Pending", _links: {} },
+    });
+    await assert.rejects(
+      () => GetCheckoutSession(created.id),
+      (cause: unknown) =>
+        IsKind(cause, PaymentError) &&
+        cause.providerCode === "unexpected_response",
+    );
+  });
+
   it("creates one page for concurrent calls with the same key", async () => {
     const idempotencyKey = key();
     const [first, second] = await Promise.all([

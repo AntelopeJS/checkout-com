@@ -189,7 +189,7 @@ export async function CreateCheckoutSession(
       );
       return {
         id: body.id,
-        redirectUrl: body._links.redirect?.href ?? "",
+        redirectUrl: body._links.redirect.href,
         status: "pending" as const,
       };
     }),
@@ -233,7 +233,7 @@ export async function GetCheckoutSession(
     );
     const session: CheckoutSession = {
       id: body.id,
-      redirectUrl: body._links.redirect?.href ?? "",
+      redirectUrl: body._links.redirect.href,
       status: await sessionStatus(account, body),
     };
     if (IsPaymentId(body.payment_id)) {
