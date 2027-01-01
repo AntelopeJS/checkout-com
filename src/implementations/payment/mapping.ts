@@ -125,14 +125,38 @@ export function ToEpochMillis(timestamp: string | undefined): number {
   return Number.isNaN(parsed) ? Date.now() : parsed;
 }
 
-function toAmount(value: number | undefined, currency: string): Amount {
-  return { value: value ?? 0, currency: currency.toUpperCase() };
+/**
+ * Checkout.com's units per minor unit of the contract, where they differ.
+ * "Format the amount value" counts every currency in its ISO 4217 minor unit
+ * except CLP, which has none and which it counts in hundredths of a peso.
+ */
+const CKO_UNITS_PER_MINOR_UNIT = { CLP: 100 } satisfies Record<string, number>;
+
+function ckoUnitsPerMinorUnit(currency: string): number {
+  return LookUp(CKO_UNITS_PER_MINOR_UNIT, currency.toUpperCase()) ?? 1;
+}
+
+/** The `amount` Checkout.com takes for a contract amount. */
+export function ToCkoValue(amount: Amount): number {
+  return amount.value * ckoUnitsPerMinorUnit(amount.currency);
+}
+
+/** The contract amount for an `amount` Checkout.com reports in `currency`. */
+export function ToAmount(value: number | undefined, currency: string): Amount {
+  return {
+    value: Math.round((value ?? 0) / ckoUnitsPerMinorUnit(currency)),
+    currency: currency.toUpperCase(),
+  };
+}
+
+function ckoValueOf(amount: Amount | undefined): number | undefined {
+  return amount && ToCkoValue(amount);
 }
 
 /**
  * Refuses an amount in another currency than the payment's. Checkout.com takes
- * a capture's or a refund's amount as a bare number of the payment's own minor
- * units, so it would move that number in the wrong currency.
+ * a capture's or a refund's amount as a bare number in the payment's own
+ * currency, so it would move that number in the wrong currency.
  */
 export function AssertCurrency(
   payment: CkoPayment,
@@ -252,9 +276,9 @@ export function ToPayment(
   const metadata = ReadMetadata(payment.metadata);
   const normalised: Payment = {
     id: payment.id,
-    amount: toAmount(payment.amount ?? context.requested?.value, currency),
-    amountCaptured: toAmount(payment.balances?.total_captured, currency),
-    amountRefunded: toAmount(payment.balances?.total_refunded, currency),
+    amount: ToAmount(payment.amount ?? ckoValueOf(context.requested), currency),
+    amountCaptured: ToAmount(payment.balances?.total_captured, currency),
+    amountRefunded: ToAmount(payment.balances?.total_refunded, currency),
     status,
     reference: payment.reference ?? "",
     createdAt: ToEpochMillis(payment.requested_on ?? payment.processed_on),
@@ -299,7 +323,7 @@ export function ToRefund(
   const refund: Refund = {
     id: ToRefundId(payment.id, refundAction),
     payment: payment.id,
-    amount: toAmount(action?.amount ?? requested?.value, currency),
+    amount: ToAmount(action?.amount ?? ckoValueOf(requested), currency),
     status,
     createdAt: ToEpochMillis(action?.processed_on),
   };
@@ -352,7 +376,7 @@ export function ToDispute(
   const opened: Dispute = {
     id: dispute.id,
     payment: dispute.payment_id ?? "",
-    amount: toAmount(dispute.amount, dispute.currency ?? ""),
+    amount: ToAmount(dispute.amount, dispute.currency ?? ""),
     createdAt: ToEpochMillis(dispute.date ?? fallbackTime),
   };
   if (dispute.category) {

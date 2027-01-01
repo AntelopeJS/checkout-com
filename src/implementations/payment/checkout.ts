@@ -21,6 +21,7 @@ import type {
 import {
   InternalMetadataOf,
   SAVE_FOR_KEY,
+  ToCkoValue,
   ToEpochMillis,
   WriteMetadata,
 } from "./mapping";
@@ -129,7 +130,7 @@ async function buildRequest(
   request: CheckoutSessionRequest,
 ): Promise<CkoHostedPaymentRequest> {
   const sent: CkoHostedPaymentRequest = {
-    amount: request.amount.value,
+    amount: ToCkoValue(request.amount),
     currency: request.amount.currency.toUpperCase(),
     reference: request.reference,
     billing: { address: { country: billingCountry(account) } },

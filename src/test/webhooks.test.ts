@@ -21,6 +21,7 @@ import refundedFixture from "./standin/fixtures/payment_refunded.json";
 import cardVerifiedFixture from "./standin/fixtures/card_verified.json";
 import refundDeclinedFixture from "./standin/fixtures/payment_refund_declined.json";
 import {
+  CURRENCY_SCALES,
   PUBLISHED_WEBHOOK_KEYS,
   SECONDARY_WEBHOOK_AUTHORIZATION,
   SECONDARY_WEBHOOK_KEY,
@@ -251,6 +252,17 @@ describe("[checkout-com] webhook normalisation from the body alone", function ()
     assert.equal(event.dispute?.reason, data.category);
     assert.equal(event.dispute?.createdAt, Date.parse(data.date));
   });
+
+  for (const [currency, scale] of CURRENCY_SCALES) {
+    it(`reads a ${currency} refund and dispute of ${5000 * scale} as 5000`, async () => {
+      const amount = { value: 5000, currency };
+      const data = { amount: amount.value * scale, currency };
+      const refunded = await VerifyWebhook(delivery(refundedFixture, data));
+      assert.deepEqual(refunded?.refund?.amount, amount);
+      const disputed = await VerifyWebhook(delivery(disputeFixture, data));
+      assert.deepEqual(disputed?.dispute?.amount, amount);
+    });
+  }
 
   it("rejects, for redelivery, a payment event naming a payment the account does not have", async () => {
     await assert.rejects(

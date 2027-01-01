@@ -1,12 +1,26 @@
 import assert from "node:assert/strict";
 import {
   CapturePayment,
+  CreateCheckoutSession,
+  CreatePayment,
   GetPayment,
+  GetRefund,
   PaymentError,
   RefundPayment,
 } from "@antelopejs/interface-payment";
 
-import { Charge, IsKind, SUITE_TIMEOUT, Settled, key } from "./support";
+import { CURRENCY_SCALES } from "./constants";
+import type { JsonValue } from "./standin/wire";
+import {
+  Charge,
+  IsKind,
+  RequireStandIn,
+  SUITE_TIMEOUT,
+  Settled,
+  WaitFor,
+  key,
+  reference,
+} from "./support";
 
 const DOLLARS = { value: 700, currency: "USD" };
 
@@ -36,4 +50,77 @@ describe("[checkout-com] an amount in another currency than the payment's", func
     );
     assert.equal((await GetPayment(payment.id)).amountRefunded.value, 0);
   });
+});
+
+describe("[checkout-com] amounts in Checkout.com's format for the currency", function () {
+  this.timeout(SUITE_TIMEOUT);
+
+  function lastSentAmount(
+    context: Mocha.Context,
+    path: string,
+  ): JsonValue | undefined {
+    const call = RequireStandIn(context)
+      .calls.filter((each) => each.method === "POST" && each.path === path)
+      .pop();
+    assert.ok(call, `${path} must have been called`);
+    return call.body.amount;
+  }
+
+  for (const [currency, scale] of CURRENCY_SCALES) {
+    const amount = { value: 5000, currency };
+    const sent = amount.value * scale;
+
+    it(`sends ${currency} 5000 as ${sent} on a page, a payment, its capture and its refund, and reads it back as 5000`, async function () {
+      RequireStandIn(this);
+      await CreateCheckoutSession(
+        {
+          amount,
+          reference: reference(),
+          successUrl: "https://merchant.invalid/success",
+          cancelUrl: "https://merchant.invalid/cancel",
+        },
+        key(),
+      );
+      assert.equal(lastSentAmount(this, "/hosted-payments"), sent);
+
+      const created = await CreatePayment(
+        {
+          amount,
+          reference: reference(),
+          paymentMethod: process.env.ANTELOPE_PAYMENT_TEST_METHOD,
+          offSession: true,
+          authorizeOnly: true,
+        },
+        key(),
+      );
+      assert.equal(lastSentAmount(this, "/payments"), sent);
+      assert.deepEqual(created.amount, amount);
+
+      await CapturePayment(created.id, key(), amount);
+      assert.equal(
+        lastSentAmount(this, `/payments/${created.id}/captures`),
+        sent,
+      );
+      const captured = await Settled(created.id, "succeeded");
+      assert.deepEqual(captured.amount, amount);
+      assert.deepEqual(captured.amountCaptured, amount);
+
+      const refund = await RefundPayment(
+        { payment: created.id, amount },
+        key(),
+      );
+      assert.equal(
+        lastSentAmount(this, `/payments/${created.id}/refunds`),
+        sent,
+      );
+      assert.deepEqual(refund.amount, amount);
+      const settled = await WaitFor(
+        () => GetRefund(refund.id),
+        ({ status }) => status === "succeeded",
+        `refund ${refund.id} succeeds`,
+      );
+      assert.deepEqual(settled.amount, amount);
+      assert.deepEqual((await GetPayment(created.id)).amountRefunded, amount);
+    });
+  }
 });

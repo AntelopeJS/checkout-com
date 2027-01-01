@@ -50,10 +50,12 @@ export interface Amount {
 }
 
 /**
- * A currency code and a non-negative whole number of minor units. "Format the
- * amount value" also asks three-decimal currencies to end in 0 and CLP in 00,
- * but the sandbox authorizes and captures KWD 1001, BHD 1005 and CLP 150
- * (observed 2026-11-10), so the stand-in does not refuse them either.
+ * A currency code and a non-negative whole number in Checkout.com's units:
+ * the currency's minor unit, except CLP, which "Format the amount value"
+ * counts in hundredths of a peso, so CLP 105000 is 1050 pesos. It also asks
+ * three-decimal currencies to end in 0 and CLP in 00, but the sandbox
+ * authorizes and captures KWD 1001, BHD 1005 and CLP 150 (observed
+ * 2026-11-10), so the stand-in does not refuse them either.
  */
 export function ParseAmount(
   currency: JsonValue | undefined,

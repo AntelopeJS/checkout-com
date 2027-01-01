@@ -36,6 +36,7 @@ import {
   CAPTURE_KEY,
   InternalMetadataOf,
   SAVE_FOR_KEY,
+  ToCkoValue,
   ToPayment,
   ToPaymentStatus,
   WriteMetadata,
@@ -167,7 +168,7 @@ async function buildRequest(
   const saved = await savedMethodOf(account, request, source);
   const sent: CkoPaymentRequest = {
     source,
-    amount: request.amount.value,
+    amount: ToCkoValue(request.amount),
     currency: request.amount.currency.toUpperCase(),
     reference: request.reference,
     capture: !request.authorizeOnly,
@@ -289,7 +290,7 @@ export async function CapturePayment(
       {
         method: "POST",
         path: `/payments/${id}/captures`,
-        body: amount ? { amount: amount.value } : {},
+        body: amount ? { amount: ToCkoValue(amount) } : {},
         idempotencyKey,
       },
       IsCkoActionAccepted,
