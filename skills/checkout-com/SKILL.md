@@ -65,6 +65,9 @@ Checkout.com has no subscription resource.
   one currency Checkout.com counts differently: the module multiplies it by 100
   on the way out and divides by 100 on every payment, refund, dispute and
   webhook read back, so pass CLP in whole pesos and never multiply it yourself.
+  Versions up to 0.2 sent CLP unchanged; a caller that multiplied it by 100
+  must stop, and CLP payments made before the upgrade read back at the
+  hundredth they were charged.
   Checkout.com's docs ask three-decimal currencies to end in 0, but the sandbox
   accepts any whole amount; a refusal surfaces as `PaymentError`
   (`amount_invalid`).

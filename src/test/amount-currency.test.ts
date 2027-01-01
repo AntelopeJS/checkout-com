@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   CapturePayment,
   CreateCheckoutSession,
+  CreateCustomer,
   CreatePayment,
   GetPayment,
   GetRefund,
@@ -9,15 +10,17 @@ import {
   RefundPayment,
 } from "@antelopejs/interface-payment";
 
-import { CURRENCY_SCALES } from "./constants";
+import { CURRENCY_SCALES, TEST_CARDS } from "./constants";
 import type { JsonValue } from "./standin/wire";
 import {
+  CardToken,
   Charge,
   IsKind,
   RequireStandIn,
   SUITE_TIMEOUT,
   Settled,
   WaitFor,
+  email,
   key,
   reference,
 } from "./support";
@@ -82,6 +85,21 @@ describe("[checkout-com] amounts in Checkout.com's format for the currency", fun
         key(),
       );
       assert.equal(lastSentAmount(this, "/hosted-payments"), sent);
+
+      const customer = await CreateCustomer({ email: email() }, key());
+      const challenged = await CreatePayment(
+        {
+          amount,
+          reference: reference(),
+          customer: customer.id,
+          paymentMethod: await CardToken(this, TEST_CARDS.approved),
+          savePaymentMethod: true,
+          returnUrl: "https://merchant.invalid/return",
+        },
+        key(),
+      );
+      assert.equal(challenged.status, "requires_action");
+      assert.deepEqual(challenged.amount, amount);
 
       const created = await CreatePayment(
         {
