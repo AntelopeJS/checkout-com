@@ -15,6 +15,8 @@ import type { CkoPayment, CkoRefundRequest } from "./cko-types";
 import {
   AssertCurrency,
   REFUND_REASON_KEY,
+  ToAmount,
+  ToCkoValue,
   ToRefund,
   WriteMetadata,
 } from "./mapping";
@@ -29,10 +31,8 @@ function reasonMetadata(
 
 function requestedAmount(request: RefundRequest, payment: CkoPayment): Amount {
   return (
-    request.amount ?? {
-      value: payment.balances?.available_to_refund ?? 0,
-      currency: payment.currency ?? "",
-    }
+    request.amount ??
+    ToAmount(payment.balances?.available_to_refund, payment.currency ?? "")
   );
 }
 
@@ -55,7 +55,7 @@ export async function RefundPayment(
       metadata: WriteMetadata(request.metadata, reasonMetadata(request.reason)),
     };
     if (request.amount) {
-      sent.amount = request.amount.value;
+      sent.amount = ToCkoValue(request.amount);
     }
     const accepted = await client.send(
       {

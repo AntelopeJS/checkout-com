@@ -22,3 +22,15 @@ export const TEST_CARDS = {
   /** Visa debit, 3DS challenge "Authentication successful". */
   challenge: "4010061700000021",
 } as const;
+
+/**
+ * Currencies with how many of Checkout.com's units make one minor unit of the
+ * contract, from payments/accept-payments/format-the-amount-value: CLP in
+ * hundredths of a peso, JPY whole, KWD in fils, EUR in cents.
+ */
+export const CURRENCY_SCALES = [
+  ["CLP", 100],
+  ["JPY", 1],
+  ["KWD", 1],
+  ["EUR", 1],
+] as const;
